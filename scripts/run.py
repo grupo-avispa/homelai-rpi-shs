@@ -25,8 +25,8 @@ class VoiceAssistant:
     """Main voice assistant coordinator."""
     
     def __init__(self, config: Config):
-        self._update_grammars()  # Ensure grammars are up to date with Home Assistant devices
         self.config = config
+        self._update_grammars()  # Ensure grammars are up to date with Home Assistant devices
         self.vosk = VoskRecognizer(config)
         self.nlu = DIETClient(config)
         self.mqtt_client = self._setup_mqtt()
@@ -49,33 +49,33 @@ class VoiceAssistant:
             
             # Define intent patterns for each device type
             light_intents = [
-                "oreja enciende la luz del {name}",
-                "oreja por favor enciende la luz del {name}",
-                "oreja activa la luz del {name}",
-                "oreja ilumina {name}",
-                "oreja pon la luz del {name} en marcha",
-                "oreja apaga la luz del {name}",
-                "oreja por favor apaga la luz del {name}",
+                "{{keyword}} enciende la luz del {name}",
+                "{{keyword}} por favor enciende la luz del {name}",
+                "{{keyword}} activa la luz del {name}",
+                "{{keyword}} ilumina {name}",
+                "{{keyword}} pon la luz del {name} en marcha",
+                "{{keyword}} apaga la luz del {name}",
+                "{{keyword}} por favor apaga la luz del {name}",
             ]
             
             plug_intents = [
-                "oreja activa el enchufe del {name}",
-                "oreja por favor activa el enchufe del {name}",
-                "oreja apaga el enchufe del {name}",
-                "oreja por favor apaga el enchufe del {name}",
-                "oreja enciende {name}",
-                "oreja apaga {name}",
-                "oreja activa {name}",
+                "{{keyword}} activa el enchufe del {name}",
+                "{{keyword}} por favor activa el enchufe del {name}",
+                "{{keyword}} apaga el enchufe del {name}",
+                "{{keyword}} por favor apaga el enchufe del {name}",
+                "{{keyword}} enciende {name}",
+                "{{keyword}} apaga {name}",
+                "{{keyword}} activa {name}",
             ]
             
             cover_intents = [
-                "oreja sube la persiana del {name}",
-                "oreja levanta la persiana del {name}",
-                "oreja abre la persiana del {name}",
-                "oreja por favor sube la persiana del {name}",
-                "oreja baja la persiana del {name}",
-                "oreja cierra la persiana del {name}",
-                "oreja por favor baja la persiana del {name}",
+                "{{keyword}} sube la persiana del {name}",
+                "{{keyword}} levanta la persiana del {name}",
+                "{{keyword}} abre la persiana del {name}",
+                "{{keyword}} por favor sube la persiana del {name}",
+                "{{keyword}} baja la persiana del {name}",
+                "{{keyword}} cierra la persiana del {name}",
+                "{{keyword}} por favor baja la persiana del {name}",
             ]
             
             # Generate all grammar combinations
@@ -98,12 +98,16 @@ class VoiceAssistant:
             
             # Add generic stop commands for covers
             grammars.extend([
-                "oreja para",
-                "oreja para la persiana",
-                "oreja deten la persiana",
-                "oreja detener la persiana",
-                "oreja por favor para la persiana",
+                "{keyword} para",
+                "{keyword} para la persiana",
+                "{keyword} deten la persiana",
+                "{keyword} detener la persiana",
+                "{keyword} por favor para la persiana",
             ])
+            
+            # Replace {keyword} placeholder with actual wake word
+            wake_word = self.config.WAKE_WORD
+            grammars = [g.format(keyword=wake_word) for g in grammars]
             
             # Save to grammars.json
             with open(self.config.GRAMMARS_PATH, "w", encoding="utf8") as f:
