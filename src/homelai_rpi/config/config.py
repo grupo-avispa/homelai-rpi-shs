@@ -43,3 +43,29 @@ class Config:
     WAKE_WORD: str = load_keyword()
     MIN_CONFIDENCE: float = 0.6
     SAMPLE_RATE: int = 16000
+
+@dataclass
+class HomeAssistantConfig:
+    """Configuration for Home Assistant API.
+
+    Environment variables (HA_URL, HA_TOKEN, HA_TIMEOUT) are read at
+    instantiation time so that ``dotenv.load_dotenv()`` can be called
+    before creating an instance.
+    """
+
+    url: str = None
+    token: str = None
+    timeout: int = None
+
+    def __post_init__(self) -> None:
+        """Resolve environment variables at instantiation time."""
+        if self.url is None:
+            self.url = os.getenv(
+                "HA_URL", "http://homelai-pi.local:8123"
+            )
+        if self.token is None:
+            self.token = os.getenv(
+                "HA_TOKEN", "your_home_assistant_token_here"
+            )
+        if self.timeout is None:
+            self.timeout = int(os.getenv("HA_TIMEOUT", "10"))

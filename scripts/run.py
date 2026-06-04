@@ -5,19 +5,118 @@ Processes audio from ESP32 devices and publishes intents.
 
 import paho.mqtt.client as mqtt
 import time
+import json
+import dotenv
 from typing import Optional
-from homelai_rpi.config import Config, logger
+from homelai_rpi.config import Config, HomeAssistantConfig, logger
 from homelai_rpi.vosk.vosk_recognizer import VoskRecognizer
 from homelai_rpi.diet.diet_client import DIETClient
+from homelai_rpi.ha_api.ha_api import HomeAssistantManager
+
+# Load environment variables from .env file (e.g. for Home Assistant credentials)
+dotenv.load_dotenv()
+
+# Initialize Home Assistant manager with configuration from environment variables
+ha_config = HomeAssistantConfig()
+ha_manager = HomeAssistantManager(ha_config)
+
 
 class VoiceAssistant:
     """Main voice assistant coordinator."""
     
     def __init__(self, config: Config):
+        self._update_grammars()  # Ensure grammars are up to date with Home Assistant devices
         self.config = config
         self.vosk = VoskRecognizer(config)
         self.nlu = DIETClient(config)
         self.mqtt_client = self._setup_mqtt()
+        
+    def _update_grammars(self):
+        """Update grammars.json with dynamic friendly names from Home Assistant."""
+        try:
+            # Get all switches and covers
+            switches = ha_manager.get_switches(prefixes=["switch.light_", "switch.plug_"])
+            covers = ha_manager.get_covers()
+            
+            # Separate lights and plugs
+            lights = [s for s in switches if s.get("entity_id", "").startswith("switch.light_")]
+            plugs = [s for s in switches if s.get("entity_id", "").startswith("switch.plug_")]
+            
+            # Extract friendly names
+            light_names = [s.get("attributes", {}).get("friendly_name", s.get("entity_id")) for s in lights]
+            plug_names = [s.get("attributes", {}).get("friendly_name", s.get("entity_id")) for s in plugs]
+            cover_names = [c.get("attributes", {}).get("friendly_name", c.get("entity_id")) for c in covers]
+            
+            # Define intent patterns for each device type
+            light_intents = [
+                "oreja enciende la luz del {name}",
+                "oreja por favor enciende la luz del {name}",
+                "oreja activa la luz del {name}",
+                "oreja ilumina {name}",
+                "oreja pon la luz del {name} en marcha",
+                "oreja apaga la luz del {name}",
+                "oreja por favor apaga la luz del {name}",
+            ]
+            
+            plug_intents = [
+                "oreja activa el enchufe del {name}",
+                "oreja por favor activa el enchufe del {name}",
+                "oreja apaga el enchufe del {name}",
+                "oreja por favor apaga el enchufe del {name}",
+                "oreja enciende {name}",
+                "oreja apaga {name}",
+                "oreja activa {name}",
+            ]
+            
+            cover_intents = [
+                "oreja sube la persiana del {name}",
+                "oreja levanta la persiana del {name}",
+                "oreja abre la persiana del {name}",
+                "oreja por favor sube la persiana del {name}",
+                "oreja baja la persiana del {name}",
+                "oreja cierra la persiana del {name}",
+                "oreja por favor baja la persiana del {name}",
+            ]
+            
+            # Generate all grammar combinations
+            grammars = []
+            
+            # Lights
+            for name in light_names:
+                for intent in light_intents:
+                    grammars.append(intent.format(name=name))
+            
+            # Plugs
+            for name in plug_names:
+                for intent in plug_intents:
+                    grammars.append(intent.format(name=name))
+            
+            # Covers
+            for name in cover_names:
+                for intent in cover_intents:
+                    grammars.append(intent.format(name=name))
+            
+            # Add generic stop commands for covers
+            grammars.extend([
+                "oreja para",
+                "oreja para la persiana",
+                "oreja deten la persiana",
+                "oreja detener la persiana",
+                "oreja por favor para la persiana",
+            ])
+            
+            # Save to grammars.json
+            with open(self.config.GRAMMARS_PATH, "w", encoding="utf8") as f:
+                json.dump(grammars, f, indent=2, ensure_ascii=False)
+            
+            logger.info(f"Updated grammars.json with {len(grammars)} entries")
+            logger.debug(f"Lights: {light_names}")
+            logger.debug(f"Plugs: {plug_names}")
+            logger.debug(f"Covers: {cover_names}")
+            
+        except Exception as e:
+            logger.error(f"Failed to update grammars.json: {e}")
+            raise
     
     def _setup_mqtt(self) -> mqtt.Client:
         """Configure MQTT client."""
@@ -88,17 +187,55 @@ class VoiceAssistant:
             self._publish_error("No intent recognized")
             return
         
-        payload = self._determine_payload(intent, entity, room)
+        payload = self._determine_payload(intent, entity, room) # Determine entity (room or device)
         if payload:
-            topic = f"{self.config.MQTT_BASE_TOPIC}{intent}"
-            self.mqtt_client.publish(topic, payload)
-            logger.info(f"Published to {topic}: {payload}")
-            
+            if intent == "encender_luz":
+                success = ha_manager.control_switch(payload, "on") # room, action
+                if not success:
+                    self._publish_error("Failed to control Home Assistant")
+                    return
+                logger.info(f"Published on with room '{payload}' to Home Assistant")
+            elif intent == "apagar_luz":
+                success = ha_manager.control_switch(payload, "off") # room, action
+                if not success:
+                    self._publish_error("Failed to control Home Assistant")
+                    return
+                logger.info(f"Published off with room '{payload}' to Home Assistant")
+            elif intent == "activar_enchufe":
+                success = ha_manager.control_switch(payload, "on") # device, action
+                if not success:
+                    self._publish_error("Failed to control Home Assistant")
+                    return
+                logger.info(f"Published on with dispositive '{payload}' to Home Assistant")
+            elif intent == "desactivar_enchufe":
+                success = ha_manager.control_switch(payload, "off") # device, action
+                if not success:
+                    self._publish_error("Failed to control Home Assistant")
+                    return
+                logger.info(f"Published off with dispositive '{payload}' to Home Assistant")
+            elif intent == "subir_persiana":
+                success = ha_manager.control_cover(payload, "raise")
+                if not success:
+                    self._publish_error("Failed to control Home Assistant")
+                    return
+                logger.info(f"Published raise with room '{payload}' to Home Assistant")
+            elif intent == "bajar_persiana":
+                success = ha_manager.control_cover(payload, "lower")
+                if not success:
+                    self._publish_error("Failed to control Home Assistant")
+                    return
+                logger.info(f"Published lower with room '{payload}' to Home Assistant")
+            elif intent == "parar_persiana":
+                success = ha_manager.control_cover(payload, "stop")
+                if not success:
+                    self._publish_error("Failed to control Home Assistant")
+                    return
+                logger.info(f"Published stop with room '{payload}' to Home Assistant")
             total_duration = (time.perf_counter() - start_time) * 1000
             logger.info(f"Total processing time: {total_duration:.2f} ms")
     
     def _determine_payload(self, intent: str, entity: Optional[str], room: str) -> Optional[str]:
-        """Determine MQTT payload based on intent and entity."""
+        """Determine entity (room) based on intent and entity."""
         if entity and self.nlu.is_valid_entity(entity, room):
             return entity
         elif self.nlu.is_room_intent(intent):
