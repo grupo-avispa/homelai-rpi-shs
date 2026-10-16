@@ -12,6 +12,8 @@ dependencies = [
     "vosk==0.3.45",
     "paho-mqtt==2.1.0",
     "numpy",
+    "python-dotenv",
+    "requests",
 ]
 
 [tool.setuptools.packages.find]

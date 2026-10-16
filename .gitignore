@@ -25,6 +25,9 @@ venv/
 env/
 ENV/
 
+# Local secrets (Home Assistant token)
+.env
+
 # IDEs
 .vscode/
 .idea/
@@ -39,3 +42,8 @@ ENV/
 # Models 
 models/
 !models/.gitkeep
+# Benchmark audio and results
+benchmark_audio/
+
+# Generated at startup from Home Assistant (contains your devices)
+config/grammars/
