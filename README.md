@@ -31,7 +31,7 @@ ESP32 Device → MQTT Audio → Raspberry Pi → Vosk STT → DIET NLU → Home 
 - Configurable confidence threshold
 - Error handling and logging
 - MQTT-based audio ingestion
-- Docker Compose deployment (broker + NLU + assistant)
+- Docker deployment of the assistant
 
 ## Requirements
 
@@ -146,33 +146,23 @@ To generate a long-lived access token in Home Assistant, go to your profile → 
 
 ## Docker
 
-The whole system (MQTT broker, DIET NLU server and assistant) can run with Docker Compose. Clone both repositories **side by side**:
+Only the voice assistant is dockerized. The MQTT broker (Mosquitto) and the DIET NLU server (`diet_classifier_pytorch`, which has its own Dockerfile and compose) run on their own and must be reachable from this machine.
 
-```
-homelai-rpi-shs/             <- docker-compose.yml is here
-diet_classifier_pytorch/     <- with its trained models in models/<lang>/
-```
-
-1. Have the Vosk models in `homelai-rpi-shs/models/vosk/` and the trained DIET models in `diet_classifier_pytorch/models/<lang>/` (they are mounted as volumes, not copied into the images).
-2. Create `scripts/.env` from `scripts/.env.example`. Inside a container `.local` names (mDNS) do not resolve, so use the **IP** in `HA_URL` (e.g. `http://192.168.0.82:8123`), or `http://host.docker.internal:8123` if Home Assistant runs on the same machine. `MQTT_BROKER` and `NLU_URL` are set by the compose file.
-3. Start everything:
+1. Have the Vosk models in `models/vosk/` (they are mounted as a volume, not copied into the image).
+2. Create `scripts/.env` from `scripts/.env.example`:
+   - `HA_URL`: inside a container `.local` names (mDNS) do not resolve, so use the **IP** (e.g. `http://192.168.0.82:8123`).
+   - `MQTT_BROKER` / `MQTT_PORT` and `NLU_URL`: where the broker and the DIET server are. The defaults (`localhost`) work when they run on the same machine, because the container uses the host network.
+3. Start it:
 
 ```bash
 docker compose up -d --build
 docker compose logs -f assistant
 ```
 
-| Service     | Description                                      | Port |
-|-------------|--------------------------------------------------|------|
-| `mosquitto` | MQTT broker (anonymous, local network only)      | 1883 |
-| `diet`      | NLU server, all languages in `models/<lang>/`    | 8000 |
-| `assistant` | This service (`scripts/run.py`)                  | -    |
-
-Publish the audio to the host's port 1883 (`MQTT_BROKER=<host ip>` in the device). To use a broker you already have running on the host, skip the bundled one: `MQTT_BROKER=host.docker.internal docker compose up -d assistant diet` (and stop or avoid the `mosquitto` service if the port is taken).
-
-Changing the language or wake word in Home Assistant needs a restart: `docker compose restart assistant`. `config/` is mounted, so the regenerated grammars and your edits to `names.json` are kept. After retraining the DIET models, `docker compose restart diet`.
-
-To move the system to another machine (e.g. the Raspberry Pi), copy both repositories with their `models/` folders and `scripts/.env`, and run the same commands (the images build for the architecture of that machine). Commit `uv.lock` in both repositories, the Dockerfiles use it.
+- `config/` is mounted, so the regenerated grammars and your edits to `names.json` are kept.
+- The language and wake word are read from Home Assistant at startup: after changing them, `docker compose restart assistant`.
+- `network_mode: host` needs Linux (the Raspberry Pi). On Docker Desktop remove that line from `docker-compose.yml` and set `MQTT_BROKER` and `NLU_URL` to `host.docker.internal` (or the IP).
+- To move it to another machine copy the repository with `models/` and `scripts/.env` and run the same command; the image is built for that machine's architecture. Commit `uv.lock`: the Dockerfile uses it.
 
 ## Configuration
 
@@ -428,11 +418,9 @@ homelai-rpi/
 │   ├── benchmark.py         # Latency / WER / storage benchmark per language
 │   ├── change_keyword.py    # Wake word management utility
 │   └── run.py              # Main application entry point
-├── docker/
-│   └── mosquitto.conf       # Broker configuration for docker compose
 ├── benchmark/phrases.json   # Labeled phrases (intent) used to generate benchmark audio
 ├── Dockerfile               # Assistant image
-├── docker-compose.yml       # Broker + DIET NLU + assistant
+├── docker-compose.yml       # Assistant service
 └── src/
     └── homelai_rpi/
         ├── config/          # Configuration module
