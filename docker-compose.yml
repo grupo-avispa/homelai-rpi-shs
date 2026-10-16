@@ -1,0 +1,61 @@
+# HomeLAI: MQTT broker + DIET NLU server + voice assistant.
+#
+#   docker compose up -d --build
+#   docker compose logs -f assistant
+#
+# Layout expected on disk (clone both repositories side by side):
+#   ./homelai-rpi-shs/            <- this repository
+#   ./diet_classifier_pytorch/    <- NLU server, with its trained models in models/<lang>/
+#
+# Settings: scripts/.env (HA_URL, HA_TOKEN, ...). The MQTT broker and the NLU URL are set below;
+# to use another broker (e.g. one already running on the host):
+#   MQTT_BROKER=host.docker.internal docker compose up -d assistant diet
+# MQTT_PORT is the broker port seen by the assistant; MQTT_HOST_PORT is the host port of the bundled broker.
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    ports:
+      - "${MQTT_HOST_PORT:-1883}:1883"
+    volumes:
+      - ./docker/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+
+  diet:
+    build: ../diet_classifier_pytorch
+    image: homelai/diet-classifier
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      # Trained models (python scripts/train.py --lang all); one folder per language
+      - ../diet_classifier_pytorch/models:/app/models:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  assistant:
+    build: .
+    image: homelai/assistant
+    restart: unless-stopped
+    depends_on:
+      diet:
+        condition: service_healthy
+    env_file:
+      - path: scripts/.env
+        required: false
+    environment:
+      MQTT_BROKER: ${MQTT_BROKER:-mosquitto}
+      MQTT_PORT: ${MQTT_PORT:-1883}
+      NLU_URL: http://diet:8000/predict
+    extra_hosts:
+      # lets the container reach services running on the host (e.g. an existing Mosquitto)
+      - "host.docker.internal:host-gateway"
+    volumes:
+      # Vosk models: models/vosk/vosk-model-*-<lang>-*
+      - ./models:/app/models:ro
+      # Grammars are regenerated at startup; names, templates and keyword are read from here
+      - ./config:/app/config
