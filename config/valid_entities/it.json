@@ -1,0 +1,53 @@
+{
+  "sala": [
+    "soggiorno",
+    "salotto",
+    "cucina",
+    "camera da letto",
+    "camera",
+    "bagno",
+    "sala",
+    "sala da pranzo",
+    "corridoio",
+    "garage",
+    "terrazza",
+    "giardino",
+    "studio",
+    "balcone",
+    "ufficio",
+    "sala giochi",
+    "camera degli ospiti"
+  ],
+  "dispositivo": [
+    "frigorifero",
+    "frigo",
+    "microonde",
+    "lavatrice",
+    "televisore",
+    "televisione",
+    "computer",
+    "macchina del caffè",
+    "caffettiera",
+    "router",
+    "altoparlante",
+    "cassa",
+    "ventilatore",
+    "lampada",
+    "caricabatterie",
+    "caricatore",
+    "umidificatore",
+    "termosifone",
+    "aspirapolvere",
+    "impianto stereo",
+    "stufa",
+    "scaldabagno"
+  ],
+  "modo": [
+    "notte",
+    "cinema",
+    "lavoro",
+    "relax",
+    "romantico",
+    "festa"
+  ]
+}

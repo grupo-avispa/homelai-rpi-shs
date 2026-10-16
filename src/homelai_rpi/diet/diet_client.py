@@ -2,15 +2,25 @@ import requests
 from typing import Optional, Tuple
 import json
 from ..config import Config, logger
+from ..entities import EntityCatalog
 
 class DIETClient:
     """Handles communication with NLU server."""
     
-    def __init__(self, config: Config):
+    def __init__(self, config: Config, catalog: Optional[EntityCatalog] = None):
         self.config = config
-        self.valid_entities = self._load_json(config.VALID_ENTITIES_PATH)
+        self.valid_entities = self._load_json(config.VALID_ENTITIES_PATH)  # of config.LANGUAGE
         self.valid_intents = self._load_json(config.VALID_INTENTS_PATH)
+        self.catalog = catalog or EntityCatalog(config.NAMES_PATH)
         self.url = config.NLU_URL
+
+    def set_valid_entities(self, valid_entities: dict):
+        """Replace the valid entities (e.g. with the ones discovered in Home Assistant)."""
+        self.valid_entities = valid_entities
+
+    def resolve_entity(self, entity: str) -> str:
+        """Home Assistant id of a spoken entity name (the name itself if it is not in the catalog)."""
+        return self.catalog.resolve(entity, self.config.LANGUAGE) or entity
     
     def _load_json(self, filepath: str) -> dict:
         """Load JSON file."""
@@ -27,7 +37,7 @@ class DIETClient:
             # Send request
             response = requests.post(
                 self.url,
-                json={"text": text},
+                json={"text": text, "language": self.config.LANGUAGE},
                 timeout=5
             )
 

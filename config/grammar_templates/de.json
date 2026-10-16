@@ -1,0 +1,36 @@
+{
+  "light": [
+    "{keyword} schalte das licht {name} ein",
+    "{keyword} bitte schalte das licht {name} ein",
+    "{keyword} mach das licht {name} an",
+    "{keyword} aktiviere das licht {name}",
+    "{keyword} schalte das licht {name} aus",
+    "{keyword} bitte schalte das licht {name} aus",
+    "{keyword} mach das licht {name} aus"
+  ],
+  "plug": [
+    "{keyword} aktiviere die steckdose {name}",
+    "{keyword} bitte aktiviere die steckdose {name}",
+    "{keyword} deaktiviere die steckdose {name}",
+    "{keyword} bitte deaktiviere die steckdose {name}",
+    "{keyword} schalte {name} ein",
+    "{keyword} schalte {name} aus",
+    "{keyword} aktiviere {name}"
+  ],
+  "cover": [
+    "{keyword} fahre den rollladen {name} hoch",
+    "{keyword} öffne den rollladen {name}",
+    "{keyword} ziehe den rollladen {name} hoch",
+    "{keyword} bitte fahre den rollladen {name} hoch",
+    "{keyword} fahre den rollladen {name} runter",
+    "{keyword} schließe den rollladen {name}",
+    "{keyword} bitte fahre den rollladen {name} runter"
+  ],
+  "stop": [
+    "{keyword} stopp",
+    "{keyword} halt",
+    "{keyword} stopp den rollladen",
+    "{keyword} halte den rollladen an",
+    "{keyword} bitte stopp den rollladen"
+  ]
+}

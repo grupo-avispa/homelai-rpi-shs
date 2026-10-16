@@ -9,12 +9,12 @@ class VoskRecognizer:
     def __init__(self, config: Config):
         self.config = config
         self.model = self._load_model()
-        self.keyword = self._load_keyword()
+        self.keyword = self.config.WAKE_WORD
         self.grammar = self._load_grammar()
         self.recognizer = KaldiRecognizer(
             self.model,
             self.config.SAMPLE_RATE,
-            json.dumps(self.grammar)
+            json.dumps(self.grammar, ensure_ascii=False)  # keep accents/ñ: Vosk does not decode \u escapes
         )
     
     def _load_model(self) -> Model:
@@ -24,17 +24,6 @@ class VoskRecognizer:
         except Exception as e:
             logger.error(f"Failed to load Vosk model: {e}")
             raise
-    
-    def _load_keyword(self) -> str:
-        """Load keyword from configuration file."""
-        try:
-            with open(self.config.KEYWORD_PATH, "r", encoding="utf8") as f:
-                keyword_data = json.load(f)
-                return keyword_data.get("keyword", "oreja")
-        except Exception as e:
-            logger.error(f"Failed to load keyword: {e}")
-            # Fallback to default keyword
-            return "oreja"
     
     def _load_grammar(self) -> dict:
         """Load grammar configuration and substitute keyword."""

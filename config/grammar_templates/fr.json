@@ -1,0 +1,36 @@
+{
+  "light": [
+    "{keyword} allume la lumière de {name}",
+    "{keyword} s'il te plaît allume la lumière de {name}",
+    "{keyword} active la lumière de {name}",
+    "{keyword} éclaire {name}",
+    "{keyword} éteins la lumière de {name}",
+    "{keyword} s'il te plaît éteins la lumière de {name}",
+    "{keyword} coupe la lumière de {name}"
+  ],
+  "plug": [
+    "{keyword} active la prise de {name}",
+    "{keyword} s'il te plaît active la prise de {name}",
+    "{keyword} désactive la prise de {name}",
+    "{keyword} s'il te plaît désactive la prise de {name}",
+    "{keyword} allume {name}",
+    "{keyword} éteins {name}",
+    "{keyword} active {name}"
+  ],
+  "cover": [
+    "{keyword} monte le volet de {name}",
+    "{keyword} ouvre le volet de {name}",
+    "{keyword} relève le volet de {name}",
+    "{keyword} s'il te plaît monte le volet de {name}",
+    "{keyword} baisse le volet de {name}",
+    "{keyword} ferme le volet de {name}",
+    "{keyword} s'il te plaît baisse le volet de {name}"
+  ],
+  "stop": [
+    "{keyword} stop",
+    "{keyword} arrête",
+    "{keyword} arrête le volet",
+    "{keyword} stoppe le volet",
+    "{keyword} s'il te plaît arrête le volet"
+  ]
+}

@@ -6,9 +6,13 @@ Processes audio from ESP32 devices and publishes intents.
 import paho.mqtt.client as mqtt
 import time
 import json
+import os
 import dotenv
 from typing import Optional
 from homelai_rpi.config import Config, HomeAssistantConfig, logger
+from homelai_rpi.text import clean_text
+from homelai_rpi.entities import EntityCatalog
+from homelai_rpi.grammar import build_grammar
 from homelai_rpi.vosk.vosk_recognizer import VoskRecognizer
 from homelai_rpi.diet.diet_client import DIETClient
 from homelai_rpi.ha_api.ha_api import HomeAssistantManager
@@ -26,102 +30,110 @@ class VoiceAssistant:
     
     def __init__(self, config: Config):
         self.config = config
-        self._update_grammars()  # Ensure grammars are up to date with Home Assistant devices
+        self.catalog = EntityCatalog(config.NAMES_PATH)
+        self._sync_from_home_assistant()  # Load wake word and language from Home Assistant
+        ha_ids = self._update_grammars()  # Ensure grammars are up to date with Home Assistant devices
         self.vosk = VoskRecognizer(config)
-        self.nlu = DIETClient(config)
+        self.nlu = DIETClient(config, self.catalog)
+        # Only the zones/devices/modes that exist in Home Assistant are valid entities
+        self.nlu.set_valid_entities(self.catalog.valid_entities(config.LANGUAGE, ha_ids))
         self.mqtt_client = self._setup_mqtt()
-        
-    def _update_grammars(self):
-        """Update grammars.json with dynamic friendly names from Home Assistant."""
+
+    @staticmethod
+    def _read_helper(entity_id: str) -> str:
+        """Read the state of an input_text helper, ignoring empty/unavailable values."""
+        state = (ha_manager.get_entity_state(entity_id) or {}).get("state", "").strip()
+        return "" if state.lower() in ("unknown", "unavailable") else state
+
+    def _sync_from_home_assistant(self):
+        """Load wake word and language from Home Assistant and update the config."""
         try:
-            # Get all switches and covers
+            wake_word = clean_text(self._read_helper("input_text.wake_up_word")).lower()
+            if wake_word:
+                self.config.WAKE_WORD = wake_word
+                logger.info(f"Wake word loaded from Home Assistant: {wake_word}")
+            else:
+                logger.info("input_text.wake_up_word is empty, keeping configured wake word")
+        except Exception as e:
+            logger.warning(f"Could not read input_text.wake_up_word from Home Assistant: {e}")
+
+        try:
+            language = self._read_helper("input_text.language")
+            if language and self.config.set_language(language):
+                logger.info(f"Language loaded from Home Assistant: {self.config.LANGUAGE}")
+            elif not language:
+                logger.info("input_text.language is empty, keeping configured language")
+        except Exception as e:
+            logger.warning(f"Could not read input_text.language from Home Assistant: {e}")
+
+    @staticmethod
+    def _entities_by_id(states: list, prefix: str) -> dict:
+        """{id: friendly_name} of the entities whose entity_id starts with ``prefix``."""
+        return {
+            s["entity_id"][len(prefix):]: s.get("attributes", {}).get("friendly_name")
+            for s in states if s.get("entity_id", "").startswith(prefix)
+        }
+
+    def _update_grammars(self) -> dict:
+        """Update the grammars file of the current language with the devices from Home Assistant.
+
+        The names come from the entity catalog (names.json) in the current language; the Home
+        Assistant friendly name is only used for entities that are not in the catalog.
+
+        Returns:
+            {kind: ids} of the zones ('sala'), devices ('dispositivo') and modes ('modo') found
+            in Home Assistant.
+        """
+        try:
+            # Get all switches, covers and mode automations
             switches = ha_manager.get_switches(prefixes=["switch.light_", "switch.plug_"])
             covers = ha_manager.get_covers()
-            
-            # Separate lights and plugs
-            lights = [s for s in switches if s.get("entity_id", "").startswith("switch.light_")]
-            plugs = [s for s in switches if s.get("entity_id", "").startswith("switch.plug_")]
-            
-            # Extract friendly names
-            light_names = [s.get("attributes", {}).get("friendly_name", s.get("entity_id")) for s in lights]
-            plug_names = [s.get("attributes", {}).get("friendly_name", s.get("entity_id")) for s in plugs]
-            cover_names = [c.get("attributes", {}).get("friendly_name", c.get("entity_id")) for c in covers]
-            
-            # Define intent patterns for each device type
-            light_intents = [
-                "{{keyword}} enciende la luz del {name}",
-                "{{keyword}} por favor enciende la luz del {name}",
-                "{{keyword}} activa la luz del {name}",
-                "{{keyword}} ilumina {name}",
-                "{{keyword}} pon la luz del {name} en marcha",
-                "{{keyword}} apaga la luz del {name}",
-                "{{keyword}} por favor apaga la luz del {name}",
-            ]
-            
-            plug_intents = [
-                "{{keyword}} activa el enchufe del {name}",
-                "{{keyword}} por favor activa el enchufe del {name}",
-                "{{keyword}} apaga el enchufe del {name}",
-                "{{keyword}} por favor apaga el enchufe del {name}",
-                "{{keyword}} enciende {name}",
-                "{{keyword}} apaga {name}",
-                "{{keyword}} activa {name}",
-            ]
-            
-            cover_intents = [
-                "{{keyword}} sube la persiana del {name}",
-                "{{keyword}} levanta la persiana del {name}",
-                "{{keyword}} abre la persiana del {name}",
-                "{{keyword}} por favor sube la persiana del {name}",
-                "{{keyword}} baja la persiana del {name}",
-                "{{keyword}} cierra la persiana del {name}",
-                "{{keyword}} por favor baja la persiana del {name}",
-            ]
-            
-            # Generate all grammar combinations
-            grammars = []
-            
-            # Lights
-            for name in light_names:
-                for intent in light_intents:
-                    grammars.append(intent.format(name=name))
-            
-            # Plugs
-            for name in plug_names:
-                for intent in plug_intents:
-                    grammars.append(intent.format(name=name))
-            
-            # Covers
-            for name in cover_names:
-                for intent in cover_intents:
-                    grammars.append(intent.format(name=name))
-            
-            # Add generic stop commands for covers
-            grammars.extend([
-                "{keyword} para",
-                "{keyword} para la persiana",
-                "{keyword} deten la persiana",
-                "{keyword} detener la persiana",
-                "{keyword} por favor para la persiana",
-            ])
-            
-            # Replace {keyword} placeholder with actual wake word
-            wake_word = self.config.WAKE_WORD
-            grammars = [g.format(keyword=wake_word) for g in grammars]
-            
-            # Save to grammars.json
+            modes = ha_manager.get_automations(prefix="automation.mode_")
+
+            lights = self._entities_by_id(switches, "switch.light_")
+            plugs = self._entities_by_id(switches, "switch.plug_")
+            blinds = self._entities_by_id(covers, "cover.")
+            mode_ids = self._entities_by_id(modes, "automation.mode_")
+
+            def names_of(kind: str, entities: dict) -> list:
+                lang = self.config.LANGUAGE
+                return [n for key, friendly in entities.items() for n in self.catalog.names(kind, key, lang, friendly)]
+
+            light_names = names_of("sala", lights)
+            plug_names = names_of("dispositivo", plugs)
+            cover_names = names_of("sala", blinds)
+
+            # Intent patterns for the current language
+            with open(self.config.GRAMMAR_TEMPLATES_PATH, "r", encoding="utf8") as f:
+                templates = json.load(f)
+
+            # Expand the templates with the names and the wake word
+            grammars = build_grammar(
+                templates,
+                {"light": light_names, "plug": plug_names, "cover": cover_names},
+                self.config.WAKE_WORD,
+            )
+
+            # Save to the grammars file of the current language
+            os.makedirs(self.config.GRAMMARS_DIR, exist_ok=True)
             with open(self.config.GRAMMARS_PATH, "w", encoding="utf8") as f:
                 json.dump(grammars, f, indent=2, ensure_ascii=False)
-            
-            logger.info(f"Updated grammars.json with {len(grammars)} entries")
+
+            logger.info(f"Updated {self.config.GRAMMARS_PATH} with {len(grammars)} entries")
             logger.debug(f"Lights: {light_names}")
             logger.debug(f"Plugs: {plug_names}")
             logger.debug(f"Covers: {cover_names}")
-            
+
+            return {
+                "sala": set(lights) | set(blinds),
+                "dispositivo": set(plugs),
+                "modo": set(mode_ids),
+            }
+
         except Exception as e:
-            logger.error(f"Failed to update grammars.json: {e}")
+            logger.error(f"Failed to update {self.config.GRAMMARS_PATH}: {e}")
             raise
-    
+
     def _setup_mqtt(self) -> mqtt.Client:
         """Configure MQTT client."""
         client = mqtt.Client()
@@ -241,7 +253,7 @@ class VoiceAssistant:
     def _determine_payload(self, intent: str, entity: Optional[str], room: str) -> Optional[str]:
         """Determine entity (room) based on intent and entity."""
         if entity and self.nlu.is_valid_entity(entity, room):
-            return entity
+            return self.nlu.resolve_entity(entity)  # spoken name -> Home Assistant id
         elif self.nlu.is_room_intent(intent):
             return room
         else:

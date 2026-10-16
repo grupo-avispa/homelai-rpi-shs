@@ -1,0 +1,52 @@
+{
+  "sala": [
+    "salon",
+    "cuisine",
+    "chambre",
+    "salle de bain",
+    "salle de séjour",
+    "salle à manger",
+    "couloir",
+    "garage",
+    "terrasse",
+    "jardin",
+    "salle d'étude",
+    "balcon",
+    "bureau",
+    "salle de jeux",
+    "chambre d'amis"
+  ],
+  "dispositivo": [
+    "réfrigérateur",
+    "frigo",
+    "micro-ondes",
+    "machine à laver",
+    "lave-linge",
+    "télévision",
+    "télé",
+    "ordinateur",
+    "machine à café",
+    "cafetière",
+    "routeur",
+    "enceinte",
+    "haut-parleur",
+    "ventilateur",
+    "lampe",
+    "chargeur",
+    "humidificateur",
+    "radiateur",
+    "chauffage",
+    "aspirateur",
+    "chaîne stéréo",
+    "poêle",
+    "chauffe-eau"
+  ],
+  "modo": [
+    "nuit",
+    "cinéma",
+    "travail",
+    "détente",
+    "romantique",
+    "fête"
+  ]
+}

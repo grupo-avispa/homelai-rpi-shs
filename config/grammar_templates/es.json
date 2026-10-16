@@ -1,0 +1,36 @@
+{
+  "light": [
+    "{keyword} enciende la luz del {name}",
+    "{keyword} por favor enciende la luz del {name}",
+    "{keyword} activa la luz del {name}",
+    "{keyword} ilumina {name}",
+    "{keyword} pon la luz del {name} en marcha",
+    "{keyword} apaga la luz del {name}",
+    "{keyword} por favor apaga la luz del {name}"
+  ],
+  "plug": [
+    "{keyword} activa el enchufe del {name}",
+    "{keyword} por favor activa el enchufe del {name}",
+    "{keyword} apaga el enchufe del {name}",
+    "{keyword} por favor apaga el enchufe del {name}",
+    "{keyword} enciende {name}",
+    "{keyword} apaga {name}",
+    "{keyword} activa {name}"
+  ],
+  "cover": [
+    "{keyword} sube la persiana del {name}",
+    "{keyword} levanta la persiana del {name}",
+    "{keyword} abre la persiana del {name}",
+    "{keyword} por favor sube la persiana del {name}",
+    "{keyword} baja la persiana del {name}",
+    "{keyword} cierra la persiana del {name}",
+    "{keyword} por favor baja la persiana del {name}"
+  ],
+  "stop": [
+    "{keyword} para",
+    "{keyword} para la persiana",
+    "{keyword} deten la persiana",
+    "{keyword} detener la persiana",
+    "{keyword} por favor para la persiana"
+  ]
+}
