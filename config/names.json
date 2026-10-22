@@ -337,7 +337,7 @@
       "ha": false,
       "names": {
         "es": [
-          "sotano"
+          "sótano"
         ],
         "en": [
           "basement"
@@ -360,7 +360,7 @@
       "names": {
         "es": [
           "entrada",
-          "vestibulo",
+          "vestíbulo",
           "recibidor"
         ],
         "en": [
@@ -609,7 +609,7 @@
       "names": {
         "es": [
           "nevera",
-          "frigorifico"
+          "frigorífico"
         ],
         "en": [
           "fridge",
@@ -1430,7 +1430,7 @@
         "es": [
           "fiesta",
           "fiesta en casa",
-          "cumpleanos"
+          "cumpleaños"
         ],
         "en": [
           "party"
