@@ -25,5 +25,5 @@ services:
     volumes:
       # Vosk models: models/vosk/vosk-model-*-<lang>-*
       - ./models:/app/models:ro
-      # Grammars are regenerated at startup; names, templates and keyword are read from here
+      # Grammars are regenerated at startup; names and templates are read from here
       - ./config:/app/config

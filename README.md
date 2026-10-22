@@ -9,19 +9,19 @@ HomeLAI-RPI is a voice recognition service that processes audio from ESP32 devic
 ## Architecture
 
 ```
-ESP32 Device → MQTT Audio → Raspberry Pi → Vosk STT → DIET NLU → Home Assistant REST API
+ESP32 Device (wake word) → MQTT Audio → Raspberry Pi → Vosk STT → DIET NLU → Home Assistant REST API
 ```
 
 ### Component Flow
 
-1. **Audio Capture**: ESP32 devices capture voice commands and publish PCM audio data via MQTT
+1. **Audio Capture**: ESP32 devices detect the wake word and publish only the voice command (without the wake word) as PCM audio data via MQTT
 2. **Speech Recognition**: Vosk converts audio to text (model of the active language) using dynamically generated grammars
 3. **Intent Recognition**: DIET classifier processes text to extract intents and entities
 4. **Device Control**: Validated commands are sent directly to the Home Assistant REST API
 
 ## Features
 
-- Wake word detection (configurable: `keyword.json` or the Home Assistant helper `input_text.wake_up_word`)
+- Wake word detection done on the ESP32 device: the Raspberry Pi only receives the command
 - Multi-language (es, en, fr, de, it): language chosen from the Home Assistant helper `input_text.language`
 - Real-time speech-to-text conversion
 - Intent and entity extraction
@@ -160,7 +160,7 @@ docker compose logs -f assistant
 ```
 
 - `config/` is mounted, so the regenerated grammars and your edits to `names.json` are kept.
-- The language and wake word are read from Home Assistant at startup: after changing them, `docker compose restart assistant`.
+- The language is read from Home Assistant at startup: after changing it, `docker compose restart assistant`.
 - `network_mode: host` needs Linux (the Raspberry Pi). On Docker Desktop remove that line from `docker-compose.yml` and set `MQTT_BROKER` and `NLU_URL` to `host.docker.internal` (or the IP).
 - To move it to another machine copy the repository with `models/` and `scripts/.env` and run the same command; the image is built for that machine's architecture. Commit `uv.lock`: the Dockerfile uses it.
 
@@ -168,32 +168,20 @@ docker compose logs -f assistant
 
 ### Config Files
 
-#### `config/keyword.json`
-
-Stores the wake word used to activate voice commands:
-
-```json
-{
-  "keyword": "oreja"
-}
-```
-
-This is the default wake word. At startup it is overridden by the Home Assistant helper `input_text.wake_up_word` if that helper exists and is not empty. Use `scripts/change_keyword.py` to change the default (see [Changing the Wake Word](#changing-the-wake-word)).
-
 #### `config/grammars/<lang>.json`
 
 One file per language (e.g. `es.json`). Generated automatically at startup from Home Assistant device friendly names. Do not edit manually — the file of the active language is overwritten each time the service starts.
 
 #### `config/grammar_templates/<lang>.json`
 
-Phrase patterns (`light`, `plug`, `cover`, `stop`) used to generate the grammar of each language, with `{keyword}` and `{name}` placeholders.
+Phrase patterns (`light`, `plug`, `cover`, `stop`) used to generate the grammar of each language, with the `{name}` placeholder.
 
 #### `config/grammars_default/<lang>.json`
 
-Optional. Fixed phrases (with the `{keyword}` placeholder) that are always added to the grammar of the language, in addition to those generated from Home Assistant. They are merged without duplicates when `config/grammars/<lang>.json` is regenerated at startup. If the file does not exist, only the generated phrases are used.
+Optional. Fixed phrases that are always added to the grammar of the language, in addition to those generated from Home Assistant. They are merged without duplicates when `config/grammars/<lang>.json` is regenerated at startup. If the file does not exist, only the generated phrases are used.
 
 ```json
-["{keyword} enciende la luz del salon", "{keyword} sube la persiana del salon"]
+["enciende la luz del salon", "sube la persiana del salon"]
 ```
 
 #### Language
@@ -235,11 +223,9 @@ class Config:
     GRAMMARS_DIR: str = "config/grammars"           # GRAMMARS_PATH -> <LANGUAGE>.json
     GRAMMAR_TEMPLATES_DIR: str = "config/grammar_templates"
     GRAMMARS_DEFAULT_DIR: str = "config/grammars_default"   # GRAMMARS_DEFAULT_PATH -> <LANGUAGE>.json (optional)
-    KEYWORD_PATH: str = "config/keyword.json"
     NLU_URL: str = None               # env NLU_URL, default "http://localhost:8000/predict"
     MQTT_BROKER: str = None           # env MQTT_BROKER, default "localhost"
     MQTT_PORT: int = None             # env MQTT_PORT, default 1883
-    WAKE_WORD: str = load_keyword()   # loaded from keyword.json, overridden by input_text.wake_up_word
     MIN_CONFIDENCE: float = 0.6
     SAMPLE_RATE: int = 16000
 ```
@@ -259,7 +245,7 @@ class Config:
 
 ### Home Assistant helpers and entities
 
-- `input_text.language` and `input_text.wake_up_word` (optional): language (`es`, `español`, `english`...) and wake word, read at startup. Restart the service to apply a change. The wake word must exist in the vocabulary of the Vosk model of the language.
+- `input_text.language` (optional): language (`es`, `español`, `english`...), read at startup. Restart the service to apply a change.
 - Entities follow the convention `switch.light_<id>`, `cover.<id>`, `switch.plug_<id>` and `automation.mode_<id>`, where `<id>` is the key in `config/names.json`.
 
 ## Usage
@@ -281,26 +267,14 @@ uv run ./run.py
 ```
 
 On startup the service will:
-1. Read the wake word (`input_text.wake_up_word`) and language (`input_text.language`) from Home Assistant
+1. Read the language (`input_text.language`) from Home Assistant
 2. Fetch all lights (`switch.light_*`), plugs (`switch.plug_*`), and covers (`cover.*`) from Home Assistant
 3. Generate `config/grammars/<lang>.json` from their friendly names
 4. Load the Vosk model of that language and connect to the MQTT broker and start listening for audio
 
-### Changing the Wake Word
+### Wake Word
 
-Use the interactive script to change the wake word:
-
-```bash
-uv run scripts/change_keyword.py
-```
-
-Or pass the new keyword directly as an argument:
-
-```bash
-uv run scripts/change_keyword.py hola
-```
-
-Restart the service after changing the wake word for it to take effect.
+The wake word is detected on the ESP32 device, not on the Raspberry Pi. To change it, change it in the device. The audio that reaches `esp32/audio/<room>` must contain only the command, without the wake word, because the grammar and the NLU do not expect it.
 
 ### MQTT Topics
 
@@ -327,15 +301,15 @@ Restart the service after changing the wake word for it to take effect.
 ### Voice Command Format
 
 ```
-<wake_word> <command>
+<command>
 ```
 
-Examples:
-- "oreja enciende la luz del salon"
-- "oreja apaga la luz del dormitorio"
-- "oreja sube la persiana del salon"
-- "oreja activa el enchufe del garaje"
-- "oreja para la persiana"
+The wake word is handled by the ESP32 device, so the audio only contains the command. Examples:
+- "enciende la luz del salon"
+- "apaga la luz del dormitorio"
+- "sube la persiana del salon"
+- "activa el enchufe del garaje"
+- "para la persiana"
 
 ## DIET Classifier NLU
 
@@ -376,7 +350,7 @@ uv run scripts/validation.py --lang en
 ### Main Application (`scripts/run.py`)
 
 - **VoiceAssistant**: Main coordinator that orchestrates the pipeline
-- **`_sync_from_home_assistant()`**: Loads wake word and language from HA helpers at startup
+- **`_sync_from_home_assistant()`**: Loads the language from the HA helper at startup
 - **`_update_grammars()`**: Fetches HA device names and regenerates the grammars of the active language at startup, adding the phrases of `config/grammars_default/<lang>.json` if present
 - **MQTT handling**: Subscribes to audio topics, routes commands to Home Assistant
 - **Audio processing**: Coordinates STT and NLU processing
@@ -406,7 +380,6 @@ Home Assistant REST API client:
 
 - **Config**: Main configuration dataclass
 - **HomeAssistantConfig**: HA credentials loaded from environment variables
-- **`load_keyword()`**: Reads wake word from `config/keyword.json`
 - **logger**: Centralized logging configuration
 
 ## Project Structure
@@ -417,7 +390,6 @@ homelai-rpi/
 │   ├── grammars/<lang>.json # Auto-generated from HA device names, one per language
 │   ├── grammar_templates/   # Phrase patterns per language
 │   ├── grammars_default/    # Fixed phrases per language, merged into the grammar (optional)
-│   ├── keyword.json         # Wake word configuration
 │   ├── names.json           # Entity names per language (generated)
 │   ├── valid_entities/      # Valid entity names per language (generated)
 │   └── valid_intents.json
@@ -426,7 +398,6 @@ homelai-rpi/
 ├── scripts/
 │   ├── .env.example         # Template for the environment variables (copy to .env)
 │   ├── benchmark.py         # Latency / WER / storage benchmark per language
-│   ├── change_keyword.py    # Wake word management utility
 │   └── run.py              # Main application entry point
 ├── benchmark/phrases.json   # Labeled phrases (intent) used to generate benchmark audio
 ├── Dockerfile               # Assistant image
@@ -447,17 +418,17 @@ homelai-rpi/
 `scripts/benchmark.py` measures, per language and for all of them together:
 
 - **Latency** of each stage (STT and NLU) and of the whole pipeline: median, p95 and the **maximum** (worst case), plus the STT real-time factor (RTF).
-- **Accuracy**: ASR **WER** (total word errors / total reference words) and the command accuracy end to end (wake word + intent + entity), with the NLU alone on the reference text to tell NLU errors from ASR errors. The run **PASSES or FAILS** against `--min-accuracy` (default 85%).
+- **Accuracy**: ASR **WER** (total word errors / total reference words) and the command accuracy end to end (intent + entity), with the NLU alone on the reference text to tell NLU errors from ASR errors. The run **PASSES or FAILS** against `--min-accuracy` (default 85%).
 - **Storage** needed to install 1..N languages (Vosk model + NLU model), the number of languages, the load time and the RAM added by each one.
 
 Run it on the target hardware (the Raspberry Pi) with the NLU server running:
 
 ```bash
-# Synthetic audio (needs espeak-ng); the wake word must exist in the Vosk model of each language
-uv run scripts/benchmark.py --tts espeak --wake-word es=oreja en=computer --output vosk.json
+# Synthetic audio (needs espeak-ng)
+uv run scripts/benchmark.py --tts espeak --output vosk.json
 
 # LIVE from the ESP32 ears over MQTT: it shows a phrase, you say it, and it is measured as it arrives
-uv run scripts/benchmark.py --mqtt --per-template 1 --wake-word es=oreja en=computer
+uv run scripts/benchmark.py --mqtt --per-template 1
 uv run scripts/benchmark.py --mqtt --free --langs es          # say anything: latency only
 
 # Your own recordings: benchmark_audio/<lang>/name.wav + name.txt (+ name.json with the expected intent/entity)
