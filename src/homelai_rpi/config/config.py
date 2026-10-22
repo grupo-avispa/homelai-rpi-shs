@@ -2,7 +2,6 @@ from dataclasses import dataclass
 import logging
 from pathlib import Path
 import os
-import json
 from typing import Optional
 
 from ..text import clean_text
@@ -13,18 +12,6 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
-
-def load_keyword():
-    """Load the wake word from the keyword.json file."""
-    _package_path = Path(__file__).parent.parent.parent.parent
-    keyword_path = os.path.join(_package_path, "config/keyword.json")
-    try:
-        with open(keyword_path, "r", encoding="utf8") as f:
-            data = json.load(f)
-            return data.get("keyword", "oreja")
-    except (FileNotFoundError, json.JSONDecodeError):
-        logger.warning(f"Failed to load keyword from {keyword_path}, using default 'oreja'")
-        return "oreja"
 
 DEFAULT_LANGUAGE = "es"
 
@@ -60,7 +47,6 @@ class Config:
     GRAMMARS_DIR: str = os.path.join(_package_path, "config/grammars")
     GRAMMAR_TEMPLATES_DIR: str = os.path.join(_package_path, "config/grammar_templates")
     GRAMMARS_DEFAULT_DIR: str = os.path.join(_package_path, "config/grammars_default")
-    KEYWORD_PATH: str = os.path.join(_package_path, "config/keyword.json")
     NAMES_PATH: str = os.path.join(_package_path, "config/names.json")
     VALID_ENTITIES_DIR: str = os.path.join(_package_path, "config/valid_entities")
     VALID_INTENTS_PATH: str = os.path.join(_package_path, "config/valid_intents.json")
@@ -72,7 +58,6 @@ class Config:
     MQTT_AUDIO_TOPIC: str = "esp32/audio/#"
     MQTT_ERROR_TOPIC: str = "homelai/error"
     MQTT_BASE_TOPIC: str = "homelai/intent/"
-    WAKE_WORD: str = load_keyword()
     MIN_CONFIDENCE: float = 0.6
     SAMPLE_RATE: int = 16000
 

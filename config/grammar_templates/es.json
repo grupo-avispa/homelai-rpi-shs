@@ -1,36 +1,36 @@
 {
   "light": [
-    "{keyword} enciende la luz del {name}",
-    "{keyword} por favor enciende la luz del {name}",
-    "{keyword} activa la luz del {name}",
-    "{keyword} ilumina {name}",
-    "{keyword} pon la luz del {name} en marcha",
-    "{keyword} apaga la luz del {name}",
-    "{keyword} por favor apaga la luz del {name}"
+    "enciende la luz del {name}",
+    "por favor enciende la luz del {name}",
+    "activa la luz del {name}",
+    "ilumina {name}",
+    "pon la luz del {name} en marcha",
+    "apaga la luz del {name}",
+    "por favor apaga la luz del {name}"
   ],
   "plug": [
-    "{keyword} activa el enchufe del {name}",
-    "{keyword} por favor activa el enchufe del {name}",
-    "{keyword} apaga el enchufe del {name}",
-    "{keyword} por favor apaga el enchufe del {name}",
-    "{keyword} enciende {name}",
-    "{keyword} apaga {name}",
-    "{keyword} activa {name}"
+    "activa el enchufe del {name}",
+    "por favor activa el enchufe del {name}",
+    "apaga el enchufe del {name}",
+    "por favor apaga el enchufe del {name}",
+    "enciende {name}",
+    "apaga {name}",
+    "activa {name}"
   ],
   "cover": [
-    "{keyword} sube la persiana del {name}",
-    "{keyword} levanta la persiana del {name}",
-    "{keyword} abre la persiana del {name}",
-    "{keyword} por favor sube la persiana del {name}",
-    "{keyword} baja la persiana del {name}",
-    "{keyword} cierra la persiana del {name}",
-    "{keyword} por favor baja la persiana del {name}"
+    "sube la persiana del {name}",
+    "levanta la persiana del {name}",
+    "abre la persiana del {name}",
+    "por favor sube la persiana del {name}",
+    "baja la persiana del {name}",
+    "cierra la persiana del {name}",
+    "por favor baja la persiana del {name}"
   ],
   "stop": [
-    "{keyword} para",
-    "{keyword} para la persiana",
-    "{keyword} deten la persiana",
-    "{keyword} detener la persiana",
-    "{keyword} por favor para la persiana"
+    "para",
+    "para la persiana",
+    "deten la persiana",
+    "detener la persiana",
+    "por favor para la persiana"
   ]
 }

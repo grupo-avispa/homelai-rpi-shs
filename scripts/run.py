@@ -10,7 +10,6 @@ import os
 import dotenv
 from typing import Optional
 from homelai_rpi.config import Config, HomeAssistantConfig, logger
-from homelai_rpi.text import clean_text
 from homelai_rpi.entities import EntityCatalog
 from homelai_rpi.grammar import build_grammar
 from homelai_rpi.vosk.vosk_recognizer import VoskRecognizer
@@ -31,7 +30,7 @@ class VoiceAssistant:
     def __init__(self, config: Config):
         self.config = config
         self.catalog = EntityCatalog(config.NAMES_PATH)
-        self._sync_from_home_assistant()  # Load wake word and language from Home Assistant
+        self._sync_from_home_assistant()  # Load language from Home Assistant
         ha_ids = self._update_grammars()  # Ensure grammars are up to date with Home Assistant devices
         self.vosk = VoskRecognizer(config)
         self.nlu = DIETClient(config, self.catalog)
@@ -46,17 +45,7 @@ class VoiceAssistant:
         return "" if state.lower() in ("unknown", "unavailable") else state
 
     def _sync_from_home_assistant(self):
-        """Load wake word and language from Home Assistant and update the config."""
-        try:
-            wake_word = clean_text(self._read_helper("input_text.wake_up_word")).lower()
-            if wake_word:
-                self.config.WAKE_WORD = wake_word
-                logger.info(f"Wake word loaded from Home Assistant: {wake_word}")
-            else:
-                logger.info("input_text.wake_up_word is empty, keeping configured wake word")
-        except Exception as e:
-            logger.warning(f"Could not read input_text.wake_up_word from Home Assistant: {e}")
-
+        """Load the language from Home Assistant and update the config."""
         try:
             language = self._read_helper("input_text.language")
             if language and self.config.set_language(language):
@@ -107,11 +96,10 @@ class VoiceAssistant:
             with open(self.config.GRAMMAR_TEMPLATES_PATH, "r", encoding="utf8") as f:
                 templates = json.load(f)
 
-            # Expand the templates with the names and the wake word
+            # Expand the templates with the names
             grammars = build_grammar(
                 templates,
                 {"light": light_names, "plug": plug_names, "cover": cover_names},
-                self.config.WAKE_WORD,
             )
 
             # Fixed default phrases of the language (optional), merged without duplicates
@@ -159,11 +147,8 @@ class VoiceAssistant:
                 self._publish_error("No speech recognized")
                 return
             
-            command = self._validate_wake_word(text)
-            if not command:
-                return
-            
-            self._process_command(command, room, start_time)
+            logger.info(f"Command: {text}")
+            self._process_command(text, room, start_time)
             
         except Exception as e:
             logger.error(f"Error processing message: {e}")
@@ -180,24 +165,6 @@ class VoiceAssistant:
         duration = (time.perf_counter() - start) * 1000
         logger.info(f"STT completed in {duration:.2f} ms")
         return text
-    
-    def _validate_wake_word(self, text: str) -> Optional[str]:
-        """Check for wake word and extract command."""
-        words = text.split()
-        
-        if not words or words[0] != self.config.WAKE_WORD:
-            logger.info("Wake word not detected")
-            self._publish_error("Wake word not detected")
-            return None
-        
-        command = " ".join(words[1:])
-        if not command:
-            logger.info("No command after wake word")
-            self._publish_error("No command after wake word")
-            return None
-        
-        logger.info(f"Command: {command}")
-        return command
     
     def _process_command(self, command: str, room: str, start_time: float):
         """Process voice command with NLU."""

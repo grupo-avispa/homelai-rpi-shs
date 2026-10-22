@@ -9,7 +9,6 @@ class VoskRecognizer:
     def __init__(self, config: Config):
         self.config = config
         self.model = self._load_model()
-        self.keyword = self.config.WAKE_WORD
         self.grammar = self._load_grammar()
         self.recognizer = KaldiRecognizer(
             self.model,
@@ -26,14 +25,10 @@ class VoskRecognizer:
             raise
     
     def _load_grammar(self) -> dict:
-        """Load grammar configuration and substitute keyword."""
+        """Load the grammar (list of phrases) of the current language."""
         try:
             with open(self.config.GRAMMARS_PATH, "r", encoding="utf8") as f:
-                grammar_templates = json.load(f)
-            
-            # Substitute {keyword} with actual keyword in all grammar strings
-            grammar = [template.replace("{keyword}", self.keyword) for template in grammar_templates]
-            return grammar
+                return json.load(f)
         except Exception as e:
             logger.error(f"Failed to load grammar: {e}")
             raise
