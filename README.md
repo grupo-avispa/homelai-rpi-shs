@@ -188,6 +188,14 @@ One file per language (e.g. `es.json`). Generated automatically at startup from 
 
 Phrase patterns (`light`, `plug`, `cover`, `stop`) used to generate the grammar of each language, with `{keyword}` and `{name}` placeholders.
 
+#### `config/grammars_default/<lang>.json`
+
+Optional. Fixed phrases (with the `{keyword}` placeholder) that are always added to the grammar of the language, in addition to those generated from Home Assistant. They are merged without duplicates when `config/grammars/<lang>.json` is regenerated at startup. If the file does not exist, only the generated phrases are used.
+
+```json
+["{keyword} enciende la luz del salon", "{keyword} sube la persiana del salon"]
+```
+
 #### Language
 
 The active language is read at startup from the Home Assistant helper `input_text.language` (e.g. `es`, `español`, `english`); if the helper is missing or empty, the default (`es`) is used. To support a new language `xx` you need:
@@ -226,6 +234,7 @@ class Config:
     VOSK_MODELS_DIR: str = "models/vosk"            # VOSK_MODEL_PATH resolves to the model of LANGUAGE
     GRAMMARS_DIR: str = "config/grammars"           # GRAMMARS_PATH -> <LANGUAGE>.json
     GRAMMAR_TEMPLATES_DIR: str = "config/grammar_templates"
+    GRAMMARS_DEFAULT_DIR: str = "config/grammars_default"   # GRAMMARS_DEFAULT_PATH -> <LANGUAGE>.json (optional)
     KEYWORD_PATH: str = "config/keyword.json"
     NLU_URL: str = None               # env NLU_URL, default "http://localhost:8000/predict"
     MQTT_BROKER: str = None           # env MQTT_BROKER, default "localhost"
@@ -368,7 +377,7 @@ uv run scripts/validation.py --lang en
 
 - **VoiceAssistant**: Main coordinator that orchestrates the pipeline
 - **`_sync_from_home_assistant()`**: Loads wake word and language from HA helpers at startup
-- **`_update_grammars()`**: Fetches HA device names and regenerates the grammars of the active language at startup
+- **`_update_grammars()`**: Fetches HA device names and regenerates the grammars of the active language at startup, adding the phrases of `config/grammars_default/<lang>.json` if present
 - **MQTT handling**: Subscribes to audio topics, routes commands to Home Assistant
 - **Audio processing**: Coordinates STT and NLU processing
 
@@ -407,6 +416,7 @@ homelai-rpi/
 ├── config/
 │   ├── grammars/<lang>.json # Auto-generated from HA device names, one per language
 │   ├── grammar_templates/   # Phrase patterns per language
+│   ├── grammars_default/    # Fixed phrases per language, merged into the grammar (optional)
 │   ├── keyword.json         # Wake word configuration
 │   ├── names.json           # Entity names per language (generated)
 │   ├── valid_entities/      # Valid entity names per language (generated)
