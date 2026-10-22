@@ -114,6 +114,13 @@ class VoiceAssistant:
                 self.config.WAKE_WORD,
             )
 
+            # Fixed default phrases of the language (optional), merged without duplicates
+            if os.path.isfile(self.config.GRAMMARS_DEFAULT_PATH):
+                with open(self.config.GRAMMARS_DEFAULT_PATH, "r", encoding="utf8") as f:
+                    defaults = json.load(f)
+                known = set(grammars)
+                grammars.extend(d for d in defaults if d not in known)
+
             # Save to the grammars file of the current language
             os.makedirs(self.config.GRAMMARS_DIR, exist_ok=True)
             with open(self.config.GRAMMARS_PATH, "w", encoding="utf8") as f:

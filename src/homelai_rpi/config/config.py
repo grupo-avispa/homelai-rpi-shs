@@ -59,6 +59,7 @@ class Config:
     VOSK_MODELS_DIR: str = os.path.join(_package_path, "models/vosk")
     GRAMMARS_DIR: str = os.path.join(_package_path, "config/grammars")
     GRAMMAR_TEMPLATES_DIR: str = os.path.join(_package_path, "config/grammar_templates")
+    GRAMMARS_DEFAULT_DIR: str = os.path.join(_package_path, "config/grammars_default")
     KEYWORD_PATH: str = os.path.join(_package_path, "config/keyword.json")
     NAMES_PATH: str = os.path.join(_package_path, "config/names.json")
     VALID_ENTITIES_DIR: str = os.path.join(_package_path, "config/valid_entities")
@@ -105,6 +106,11 @@ class Config:
     def GRAMMARS_PATH(self) -> str:
         """Path of the grammars file for the current language."""
         return os.path.join(self.GRAMMARS_DIR, f"{self.LANGUAGE}.json")
+
+    @property
+    def GRAMMARS_DEFAULT_PATH(self) -> str:
+        """Path of the fixed default phrases file for the current language (optional)."""
+        return os.path.join(self.GRAMMARS_DEFAULT_DIR, f"{self.LANGUAGE}.json")
 
     @property
     def VALID_ENTITIES_PATH(self) -> str:
