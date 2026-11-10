@@ -8,3 +8,5 @@ scripts/.env
 models/
 benchmark_audio/
 benchmark/
+# Generated at startup from Home Assistant; do not bake a stale copy into the image
+config/grammars/
