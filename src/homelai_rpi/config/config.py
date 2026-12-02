@@ -56,6 +56,11 @@ class Config:
     MQTT_PORT: int = None    # env MQTT_PORT, default 1883
     MQTT_KEEPALIVE: int = 60
     MQTT_AUDIO_TOPIC: str = "esp32/audio/#"
+    MQTT_AUDIO_EXTRA_TOPICS: str = None  # env MQTT_AUDIO_EXTRA_TOPICS (comma separated), default "esp32/comando/#"
+    MQTT_LANGUAGE_TOPIC: str = None      # env MQTT_LANGUAGE_TOPIC, default "homelai/config/language"
+    MQTT_FEEDBACK_TOPIC: str = None      # env MQTT_FEEDBACK_TOPIC, default "esp32/config/{room}/audio"
+    FEEDBACK_ROOMS: str = None           # env FEEDBACK_ROOMS (comma separated), default "salon"
+    FEEDBACK_ENABLED: bool = None        # env FEEDBACK_ENABLED, default true
     MQTT_ERROR_TOPIC: str = "homelai/error"
     MQTT_BASE_TOPIC: str = "homelai/intent/"
     MIN_CONFIDENCE: float = 0.6
@@ -69,6 +74,22 @@ class Config:
             self.MQTT_BROKER = os.getenv("MQTT_BROKER", "localhost")
         if self.MQTT_PORT is None:
             self.MQTT_PORT = int(os.getenv("MQTT_PORT", "1883"))
+        if self.MQTT_AUDIO_EXTRA_TOPICS is None:
+            self.MQTT_AUDIO_EXTRA_TOPICS = os.getenv("MQTT_AUDIO_EXTRA_TOPICS", "esp32/comando/#")
+        if self.MQTT_LANGUAGE_TOPIC is None:
+            self.MQTT_LANGUAGE_TOPIC = os.getenv("MQTT_LANGUAGE_TOPIC", "homelai/config/language")
+        if self.MQTT_FEEDBACK_TOPIC is None:
+            self.MQTT_FEEDBACK_TOPIC = os.getenv("MQTT_FEEDBACK_TOPIC", "esp32/config/{room}/audio")
+        if self.FEEDBACK_ROOMS is None:
+            self.FEEDBACK_ROOMS = os.getenv("FEEDBACK_ROOMS", "salon")
+        if self.FEEDBACK_ENABLED is None:
+            self.FEEDBACK_ENABLED = os.getenv("FEEDBACK_ENABLED", "true").strip().lower() not in ("0", "false", "no", "off")
+
+    @property
+    def AUDIO_TOPICS(self) -> list:
+        """Every topic the audio of the ears arrives on: the main one plus the extra ones."""
+        extra = [t.strip() for t in (self.MQTT_AUDIO_EXTRA_TOPICS or "").split(",") if t.strip()]
+        return [self.MQTT_AUDIO_TOPIC] + [t for t in extra if t != self.MQTT_AUDIO_TOPIC]
 
     @staticmethod
     def _find_vosk_model(models_dir: str, language: str) -> Optional[str]:
