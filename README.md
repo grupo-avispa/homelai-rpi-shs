@@ -160,7 +160,7 @@ docker compose logs -f assistant
 ```
 
 - `config/` is mounted, so the regenerated grammars and your edits to `names.json` are kept.
-- The language is read from Home Assistant at startup: after changing it, `docker compose restart assistant`.
+- The language is read from Home Assistant at startup and can be changed **without restarting** through the language topic (see [Language](#language)).
 - `network_mode: host` needs Linux (the Raspberry Pi). On Docker Desktop remove that line from `docker-compose.yml` and set `MQTT_BROKER` and `NLU_URL` to `host.docker.internal` (or the IP).
 - To move it to another machine copy the repository with `models/` and `scripts/.env` and run the same command; the image is built for that machine's architecture. Commit `uv.lock`: the Dockerfile uses it.
 
@@ -192,6 +192,38 @@ The active language is read at startup from the Home Assistant helper `input_tex
 - The NLU model for `xx` (see `diet_classifier_pytorch`) and the names of the entities in `config/names.json`
 
 If the Vosk model or the grammar templates are missing, the language is ignored and the previous one is kept. The NLU server (`diet_classifier_pytorch`) must have a trained model for the language; the language is sent in every request.
+
+##### Changing the language without restarting
+
+The same helper drives **three things**: the Vosk model + grammar, the language sent to DIET, and the language of the
+spoken feedback of the ear (see [Feedback to the ear](#feedback-to-the-ear)). To change it from Home Assistant, add an
+automation like the one you may already have for the wake word, publishing the helper to the language topic (with
+`retain`, so a restarted assistant gets it too):
+
+```yaml
+alias: Idioma del asistente
+triggers:
+  - trigger: state
+    entity_id: input_text.language
+  - trigger: homeassistant
+    event: start
+actions:
+  - action: mqtt.publish
+    metadata: {}
+    data:
+      evaluate_payload: false
+      qos: 0
+      retain: true
+      topic: homelai/config/language
+      payload: "{{ states('input_text.language') }}"
+```
+
+(The wake-word automation is the same idea: `topic: esp32/config/salon/wakeword`, `payload: '{{ states(''input_text.wake_up_word'') }}'`.)
+
+When the topic receives a different language the assistant: normalizes it (`español`, `Spanish`, `es` → `es`), checks that the
+Vosk model and the grammar templates exist (otherwise it keeps the current language), regenerates the grammar, loads the
+new Vosk model, switches DIET to that language (`valid_entities` included) and **tells the ears**. If anything fails the
+previous language stays. The topic is configurable with `MQTT_LANGUAGE_TOPIC`... see `scripts/.env.example`.
 
 #### `config/names.json`
 
@@ -245,7 +277,7 @@ class Config:
 
 ### Home Assistant helpers and entities
 
-- `input_text.language` (optional): language (`es`, `español`, `english`...), read at startup. Restart the service to apply a change.
+- `input_text.language` (optional): language (`es`, `español`, `english`...), read at startup. To apply a change without restarting, publish it to `homelai/config/language` with an automation (see [Language](#language)).
 - Entities follow the convention `switch.light_<id>`, `cover.<id>`, `switch.plug_<id>` and `automation.mode_<id>`, where `<id>` is the key in `config/names.json`.
 
 ## Usage
@@ -280,11 +312,39 @@ The wake word is detected on the ESP32 device, not on the Raspberry Pi. To chang
 
 #### Subscribed Topics
 
-- `esp32/audio/<room>`: Receives PCM audio data from ESP32 devices
+- `esp32/audio/<room>` and `esp32/comando/<room>`: PCM audio data (16 kHz, 16-bit, mono) from the ears. The second one is the
+  default topic of the `ears_s31Korvo_wakeup_hot` firmware; the list is `MQTT_AUDIO_EXTRA_TOPICS`.
+- `homelai/config/language`: the language (the content of `input_text.language`); see [Language](#language).
 
 #### Published Topics
 
 - `homelai/error`: Publishes error messages
+- `esp32/config/<room>/audio`: spoken feedback and language for the ear (see below).
+
+### Feedback to the ear
+
+After processing a command the assistant tells the ear what to say, so the user knows whether it worked:
+
+| Result | Event | Phrase (es / en) |
+|---|---|---|
+| The command was executed | `hecho` | «Hecho» / «Done» |
+| Nothing recognized, no intent, or unknown device | `no_entendido` | «No te he entendido» / «I didn't understand» |
+| Understood, but Home Assistant could not do it | `no_he_podido` | «No he podido» / «I couldn't do that» |
+| Unexpected failure | `error` | «Ha ocurrido un error» / «Something went wrong» |
+
+It is a message on `esp32/config/<room>/audio` (`<room>` = the last segment of the topic the audio arrived on):
+
+```json
+{"reproducir": "hecho", "idioma": "es"}
+```
+
+`idioma` is the current language of the assistant: the ear stores it, so the phrases it says by itself («Dime» when it
+hears the wake word, «Listo», «No te he oído»...) are in the same language. The assistant also sends `{"idioma": "es"}`
+alone when it connects, and whenever the language changes, to the rooms in `FEEDBACK_ROOMS` plus every room that has sent
+audio. The phrases are recorded audio in the ear's flash (`ears_s31Korvo_wakeup_hot/audio/`); the assistant only sends event
+names. An ear that does not know the topic or the event simply ignores it. Disable it with `FEEDBACK_ENABLED=false`.
+
+`homelai_rpi/feedback.py` has no MQTT or Vosk dependencies; its tests run with `python tests/test_feedback.py`.
 
 ### Supported Intents
 
