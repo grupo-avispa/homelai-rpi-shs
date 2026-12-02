@@ -260,6 +260,13 @@ class VoiceAssistant:
             self._publish_error("No intent recognized")
             return fb.NOT_UNDERSTOOD
 
+        # A name was said but it is not a zone/device/mode of Home Assistant ("la luz de la cocina" without a kitchen):
+        # do nothing. Falling back to the room of the ear would switch on a light that was not asked for.
+        if entity and not self.nlu.is_valid_entity(entity, room):
+            logger.warning(f"'{entity}' is not a zone, device or mode of Home Assistant: nothing done")
+            self._publish_error(f"Unknown entity: {entity}")
+            return fb.COULD_NOT
+
         payload = self._determine_payload(intent, entity, room)  # Determine entity (room or device)
         if not payload:
             return fb.NOT_UNDERSTOOD

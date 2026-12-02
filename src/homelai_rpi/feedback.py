@@ -18,8 +18,8 @@ from typing import Callable, Iterable, List, Optional, Set
 
 # Events the ear knows (it has a recorded phrase for each, in every language it carries).
 DONE = "hecho"                    # the command was executed
-NOT_UNDERSTOOD = "no_entendido"   # nothing recognized, no intent, or an unknown device
-COULD_NOT = "no_he_podido"        # understood, but Home Assistant could not do it
+NOT_UNDERSTOOD = "no_entendido"   # nothing recognized, no intent, or no target
+COULD_NOT = "no_he_podido"        # understood, but not possible: Home Assistant failed, or the zone/device does not exist
 ERROR = "error"                   # unexpected failure while processing
 
 EVENTS = (DONE, NOT_UNDERSTOOD, COULD_NOT, ERROR)

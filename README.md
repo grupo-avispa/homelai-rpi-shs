@@ -352,8 +352,8 @@ After processing a command the assistant tells the ear what to say, so the user 
 | Result | Event | Phrase (es / en) |
 |---|---|---|
 | The command was executed | `hecho` | «Hecho» / «Done» |
-| Nothing recognized, no intent, or unknown device | `no_entendido` | «No te he entendido» / «I didn't understand» |
-| Understood, but Home Assistant could not do it | `no_he_podido` | «No he podido» / «I couldn't do that» |
+| Nothing recognized, no intent, or no target at all | `no_entendido` | «No te he entendido» / «I didn't understand» |
+| Understood, but not possible: Home Assistant failed, or the zone/device you named does not exist (e.g. «la luz de la cocina» with no kitchen) | `no_he_podido` | «No he podido» / «I couldn't do that» |
 | Unexpected failure | `error` | «Ha ocurrido un error» / «Something went wrong» |
 
 It is a message on `esp32/config/<room>/audio` (`<room>` = the last segment of the topic the audio arrived on):

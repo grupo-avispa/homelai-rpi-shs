@@ -84,7 +84,13 @@ a = make(); a.nlu.result = ("intent_raro", "salon"); a._on_message(None, None, m
 check(fbk(a)[0][1]["reproducir"] == "no_entendido" and not run.ha_manager.calls, "intent sin acción → «no_entendido» y no toca HA")
 a = make(); a.nlu.is_valid_entity = lambda e, r: False; a.nlu.is_room_intent = lambda i: False
 a._on_message(None, None, msg("esp32/audio/salon"))
-check(fbk(a)[0][1]["reproducir"] == "no_entendido" and not run.ha_manager.calls, "entidad no válida → «no_entendido»")
+check(fbk(a)[0][1]["reproducir"] == "no_he_podido" and not run.ha_manager.calls, "entidad que no existe → «no_he_podido» y no toca HA")
+a = make(); a.nlu.is_valid_entity = lambda e, r: False                 # intent de sala + «la cocina» que no existe en HA
+a._on_message(None, None, msg("esp32/audio/salon"))
+check(not run.ha_manager.calls and fbk(a)[0][1]["reproducir"] == "no_he_podido" and any(t == "homelai/error" for t, _ in a.mqtt_client.sent),
+      "«luz de la cocina» sin cocina en HA: NO enciende la sala del ESP, dice «no_he_podido» y publica el error")
+a = make(); a.nlu.result = ("encender_luz", None); a._on_message(None, None, msg("esp32/audio/salon"))
+check(run.ha_manager.calls == [("switch", "salon", "on")], "«enciende la luz» sin nombre: sí usa la sala del ESP")
 a = make(); a.vosk.recognize = lambda b: (_ for _ in ()).throw(RuntimeError("boom")); a._on_message(None, None, msg("esp32/audio/salon"))
 check(fbk(a)[0][1]["reproducir"] == "error", "excepción → «error»")
 a = make(); run.ha_manager = FakeHA(); a.nlu.result = ("subir_persiana", "salon"); a._on_message(None, None, msg("esp32/audio/salon"))
