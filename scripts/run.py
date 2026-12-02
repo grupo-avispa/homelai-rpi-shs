@@ -1,6 +1,10 @@
 """
 Voice recognition service using Vosk STT and DIET NLU via MQTT.
-Processes audio from ESP32 devices and publishes intents.
+Processes audio from ESP32 devices, controls Home Assistant and tells the ear what to say (feedback).
+
+Language: it is the one of Home Assistant's ``input_text.language``, read at startup AND whenever the language
+topic receives a new value (a Home Assistant automation publishes it, see the README). Changing it reloads the
+Vosk model and grammar, switches the language sent to DIET and tells the ears, so their spoken phrases follow.
 """
 
 import paho.mqtt.client as mqtt
@@ -9,12 +13,13 @@ import json
 import os
 import dotenv
 from typing import Optional
-from homelai_rpi.config import Config, HomeAssistantConfig, logger
+from homelai_rpi.config import Config, HomeAssistantConfig, logger, normalize_language
 from homelai_rpi.entities import EntityCatalog
 from homelai_rpi.grammar import build_grammar
 from homelai_rpi.vosk.vosk_recognizer import VoskRecognizer
 from homelai_rpi.diet.diet_client import DIETClient
 from homelai_rpi.ha_api.ha_api import HomeAssistantManager
+from homelai_rpi import feedback as fb
 
 # Load environment variables from .env file (e.g. for Home Assistant credentials)
 dotenv.load_dotenv()
@@ -37,6 +42,14 @@ class VoiceAssistant:
         # Only the zones/devices/modes that exist in Home Assistant are valid entities
         self.nlu.set_valid_entities(self.catalog.valid_entities(config.LANGUAGE, ha_ids))
         self.mqtt_client = self._setup_mqtt()
+        # What the ear says after a command, and the language it says it in
+        self.feedback = fb.EarFeedback(
+            publish=lambda topic, payload: self.mqtt_client.publish(topic, payload, qos=0, retain=False),
+            topic_template=config.MQTT_FEEDBACK_TOPIC,
+            language=lambda: self.config.LANGUAGE,
+            rooms=fb.parse_rooms(config.FEEDBACK_ROOMS),
+            enabled=config.FEEDBACK_ENABLED,
+        )
 
     @staticmethod
     def _read_helper(entity_id: str) -> str:
@@ -133,30 +146,93 @@ class VoiceAssistant:
         """Configure MQTT client."""
         client = mqtt.Client()
         client.on_message = self._on_message
+        client.on_connect = self._on_connect
         return client
+
+    def _subscribe_all(self):
+        """Audio of the ears and the language topic."""
+        for topic in self.config.AUDIO_TOPICS:
+            self.mqtt_client.subscribe(topic)
+            logger.info(f"Subscribed to {topic}")
+        self.mqtt_client.subscribe(self.config.MQTT_LANGUAGE_TOPIC)
+        logger.info(f"Subscribed to {self.config.MQTT_LANGUAGE_TOPIC} (language)")
+
+    def _on_connect(self, client, userdata, flags, rc):
+        """(Re)subscribe on every connection: after a broker restart the subscriptions are lost."""
+        if rc == 0:
+            self._subscribe_all()
+            told = self.feedback.announce_language()      # the ears (also one that restarted) learn the language
+            if told:
+                logger.info(f"Language '{self.config.LANGUAGE}' announced to: {', '.join(self.feedback.rooms)}")
+        else:
+            logger.error(f"MQTT connection refused (rc={rc})")
+
+    # ── Language ────────────────────────────────────────────────────────────
+    def _on_language_message(self, payload: bytes):
+        """A new language arrives (Home Assistant automation): '{{ states("input_text.language") }}'."""
+        value = payload.decode("utf8", "replace").strip()
+        if not value:
+            return
+        code = normalize_language(value)
+        if code is None:
+            logger.warning(f"Unrecognized language '{value}' on {self.config.MQTT_LANGUAGE_TOPIC}")
+            return
+        if code == self.config.LANGUAGE:
+            self.feedback.announce_language()    # nothing to reload; just keep the ears in sync
+            return
+        self._switch_language(value)
+
+    def _switch_language(self, value: str):
+        """Switch Vosk, the grammar and DIET to ``value`` and tell the ears. Keeps the old one if anything fails."""
+        previous = self.config.LANGUAGE
+        if not self.config.set_language(value):      # no Vosk model or templates: logs why, keeps the old one
+            return
+        try:
+            ha_ids = self._update_grammars()
+            vosk = VoskRecognizer(self.config)
+            valid = self.catalog.valid_entities(self.config.LANGUAGE, ha_ids)
+        except Exception as e:
+            logger.error(f"Could not switch to '{self.config.LANGUAGE}': {e}; keeping '{previous}'")
+            self.config.LANGUAGE = previous
+            return
+        self.vosk = vosk
+        self.nlu.set_valid_entities(valid)
+        logger.info(f"Language switched: {previous} -> {self.config.LANGUAGE} (Vosk, grammar, DIET)")
+        self.feedback.announce_language()
     
     def _on_message(self, client, userdata, msg):
         """Handle incoming MQTT messages."""
         start_time = time.perf_counter()
-        
+
+        if msg.topic == self.config.MQTT_LANGUAGE_TOPIC:
+            try:
+                self._on_language_message(msg.payload)
+            except Exception as e:
+                logger.error(f"Error switching language: {e}")
+            return
+
+        room = self._extract_room(msg.topic)
         try:
-            room = self._extract_room(msg.topic)
             text = self._process_audio(msg.payload)
-            
+
             if not text:
                 self._publish_error("No speech recognized")
+                self.feedback.event(room, fb.NOT_UNDERSTOOD)
                 return
-            
+
             logger.info(f"Command: {text}")
-            self._process_command(text, room, start_time)
-            
+            self.feedback.event(room, self._process_command(text, room, start_time))
+
         except Exception as e:
             logger.error(f"Error processing message: {e}")
             self._publish_error(f"Processing error: {str(e)}")
-    
+            self.feedback.event(room, fb.ERROR)
+
     def _extract_room(self, topic: str) -> str:
         """Extract room name from MQTT topic."""
-        return topic.split("/")[-1]
+        room = topic.split("/")[-1]
+        self.feedback.remember(room)    # that ear exists: it gets the language announcements too
+        return room
     
     def _process_audio(self, audio_bytes: bytes) -> str:
         """Convert audio to text."""
@@ -166,64 +242,44 @@ class VoiceAssistant:
         logger.info(f"STT completed in {duration:.2f} ms")
         return text
     
-    def _process_command(self, command: str, room: str, start_time: float):
-        """Process voice command with NLU."""
+    def _process_command(self, command: str, room: str, start_time: float) -> str:
+        """Process voice command with NLU. Returns the feedback event for the ear (hecho / no_entendido / no_he_podido)."""
         start = time.perf_counter()
         intent, entity = self.nlu.parse(command)
         duration = (time.perf_counter() - start) * 1000
         logger.info(f"NLU processing completed in {duration:.2f} ms")
-        
+
         if not intent:
             self._publish_error("No intent recognized")
-            return
-        
-        payload = self._determine_payload(intent, entity, room) # Determine entity (room or device)
-        if payload:
-            if intent == "encender_luz":
-                success = ha_manager.control_switch(payload, "on") # room, action
-                if not success:
-                    self._publish_error("Failed to control Home Assistant")
-                    return
-                logger.info(f"Published on with room '{payload}' to Home Assistant")
-            elif intent == "apagar_luz":
-                success = ha_manager.control_switch(payload, "off") # room, action
-                if not success:
-                    self._publish_error("Failed to control Home Assistant")
-                    return
-                logger.info(f"Published off with room '{payload}' to Home Assistant")
-            elif intent == "activar_enchufe":
-                success = ha_manager.control_switch(payload, "on") # device, action
-                if not success:
-                    self._publish_error("Failed to control Home Assistant")
-                    return
-                logger.info(f"Published on with dispositive '{payload}' to Home Assistant")
-            elif intent == "desactivar_enchufe":
-                success = ha_manager.control_switch(payload, "off") # device, action
-                if not success:
-                    self._publish_error("Failed to control Home Assistant")
-                    return
-                logger.info(f"Published off with dispositive '{payload}' to Home Assistant")
-            elif intent == "subir_persiana":
-                success = ha_manager.control_cover(payload, "raise")
-                if not success:
-                    self._publish_error("Failed to control Home Assistant")
-                    return
-                logger.info(f"Published raise with room '{payload}' to Home Assistant")
-            elif intent == "bajar_persiana":
-                success = ha_manager.control_cover(payload, "lower")
-                if not success:
-                    self._publish_error("Failed to control Home Assistant")
-                    return
-                logger.info(f"Published lower with room '{payload}' to Home Assistant")
-            elif intent == "parar_persiana":
-                success = ha_manager.control_cover(payload, "stop")
-                if not success:
-                    self._publish_error("Failed to control Home Assistant")
-                    return
-                logger.info(f"Published stop with room '{payload}' to Home Assistant")
-            total_duration = (time.perf_counter() - start_time) * 1000
-            logger.info(f"Total processing time: {total_duration:.2f} ms")
-    
+            return fb.NOT_UNDERSTOOD
+
+        payload = self._determine_payload(intent, entity, room)  # Determine entity (room or device)
+        if not payload:
+            return fb.NOT_UNDERSTOOD
+
+        # intent -> (what to call, argument, what to log)
+        actions = {
+            "encender_luz": (ha_manager.control_switch, "on", "on with room"),
+            "apagar_luz": (ha_manager.control_switch, "off", "off with room"),
+            "activar_enchufe": (ha_manager.control_switch, "on", "on with dispositive"),
+            "desactivar_enchufe": (ha_manager.control_switch, "off", "off with dispositive"),
+            "subir_persiana": (ha_manager.control_cover, "raise", "raise with room"),
+            "bajar_persiana": (ha_manager.control_cover, "lower", "lower with room"),
+            "parar_persiana": (ha_manager.control_cover, "stop", "stop with room"),
+        }
+        action = actions.get(intent)
+        if action is None:
+            logger.warning(f"Intent '{intent}' has no action")
+            return fb.NOT_UNDERSTOOD
+        call, arg, what = action
+        if not call(payload, arg):
+            self._publish_error("Failed to control Home Assistant")
+            return fb.COULD_NOT
+        logger.info(f"Published {what} '{payload}' to Home Assistant")
+        total_duration = (time.perf_counter() - start_time) * 1000
+        logger.info(f"Total processing time: {total_duration:.2f} ms")
+        return fb.DONE
+
     def _determine_payload(self, intent: str, entity: Optional[str], room: str) -> Optional[str]:
         """Determine entity (room) based on intent and entity."""
         if entity and self.nlu.is_valid_entity(entity, room):
@@ -248,11 +304,9 @@ class VoiceAssistant:
             self.config.MQTT_PORT,
             self.config.MQTT_KEEPALIVE
         )
-        
-        self.mqtt_client.subscribe(self.config.MQTT_AUDIO_TOPIC)
-        logger.info(f"Subscribed to {self.config.MQTT_AUDIO_TOPIC}")
+        # Subscriptions and the language announcement are made in on_connect (also after a reconnection)
         logger.info("Waiting for ESP32 messages...")
-        
+
         self.mqtt_client.loop_forever()
 
 
