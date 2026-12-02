@@ -22,7 +22,7 @@ ESP32 Device (wake word) → MQTT Audio → Raspberry Pi → Vosk STT → DIET N
 ## Features
 
 - Wake word detection done on the ESP32 device: the Raspberry Pi only receives the command
-- Multi-language (es, en, fr, de, it): language chosen from the Home Assistant helper `input_text.language`
+- Multi-language (es, en, fr, de, it): language chosen from the Home Assistant helper `input_select.language`
 - Real-time speech-to-text conversion
 - Intent and entity extraction
 - Multi-room support
@@ -186,7 +186,7 @@ Optional. Fixed phrases that are always added to the grammar of the language, in
 
 #### Language
 
-The active language is read at startup from the Home Assistant helper `input_text.language` (e.g. `es`, `español`, `english`); if the helper is missing or empty, the default (`es`) is used. To support a new language `xx` you need:
+The active language is read at startup from the Home Assistant helper `input_select.language` (options `español`, `english`, `deutsch`, `français`, `italiano`; `input_text.language` is still read if there is no selector; the values `es`, `español`, `english`... are all accepted). If the helper is missing or empty, the default (`es`) is used. To support a new language `xx` you need:
 - A Vosk model folder in `models/vosk/` whose name contains `-xx-` (e.g. `vosk-model-small-en-us-0.15` for `en`)
 - `config/grammar_templates/xx.json`
 - The NLU model for `xx` (see `diet_classifier_pytorch`) and the names of the entities in `config/names.json`
@@ -196,15 +196,17 @@ If the Vosk model or the grammar templates are missing, the language is ignored 
 ##### Changing the language without restarting
 
 The same helper drives **three things**: the Vosk model + grammar, the language sent to DIET, and the language of the
-spoken feedback of the ear (see [Feedback to the ear](#feedback-to-the-ear)). To change it from Home Assistant, add an
-automation like the one you may already have for the wake word, publishing the helper to the language topic (with
-`retain`, so a restarted assistant gets it too):
+spoken feedback of the ear (see [Feedback to the ear](#feedback-to-the-ear)).
+
+1. Create the helper: *Settings → Devices & services → Helpers → Create helper → Dropdown*, name `Language`
+   (entity `input_select.language`), options `español`, `english`, `deutsch`, `français` and `italiano` (only the ones you have a Vosk model and DIET model for).
+2. An automation that publishes it to the language topic (with `retain`, so a restarted assistant gets it too):
 
 ```yaml
 alias: Idioma del asistente
 triggers:
   - trigger: state
-    entity_id: input_text.language
+    entity_id: input_select.language
   - trigger: homeassistant
     event: start
 actions:
@@ -215,10 +217,32 @@ actions:
       qos: 0
       retain: true
       topic: homelai/config/language
-      payload: "{{ states('input_text.language') }}"
+      payload: "{{ states('input_select.language') }}"
 ```
 
-(The wake-word automation is the same idea: `topic: esp32/config/salon/wakeword`, `payload: '{{ states(''input_text.wake_up_word'') }}'`.)
+3. Optional, if you also change the language from the wake-word web page (its *Idioma* selector publishes the
+   code `es` / `en` on the same topic): another automation that keeps the selector in sync.
+
+```yaml
+alias: Idioma desde la página
+triggers:
+  - trigger: mqtt
+    topic: homelai/config/language
+actions:
+  - variables:
+      wanted: "{{ {'es': 'español', 'en': 'english', 'de': 'deutsch', 'fr': 'français', 'it': 'italiano'}.get(trigger.payload | lower, trigger.payload) }}"
+  - condition: template
+    value_template: "{{ wanted in state_attr('input_select.language', 'options') }}"
+  - action: input_select.select_option
+    target:
+      entity_id: input_select.language
+    data:
+      option: "{{ wanted }}"
+```
+
+   It does not loop: selecting the option that is already selected changes nothing, so the first automation does not fire again.
+
+(The wake word works the same way, with a dropdown `input_select.wake_up_word` published to `esp32/config/salon/wakeword`; see `GUIA_HA.md` of the wake-word trainer.)
 
 When the topic receives a different language the assistant: normalizes it (`español`, `Spanish`, `es` → `es`), checks that the
 Vosk model and the grammar templates exist (otherwise it keeps the current language), regenerates the grammar, loads the
@@ -250,7 +274,7 @@ Edit `src/homelai_rpi/config/config.py` to modify system parameters:
 ```python
 @dataclass
 class Config:
-    LANGUAGE: str = "es"              # overridden by Home Assistant input_text.language
+    LANGUAGE: str = "es"              # overridden by Home Assistant input_select.language
     VOSK_MODELS_DIR: str = "models/vosk"            # VOSK_MODEL_PATH resolves to the model of LANGUAGE
     GRAMMARS_DIR: str = "config/grammars"           # GRAMMARS_PATH -> <LANGUAGE>.json
     GRAMMAR_TEMPLATES_DIR: str = "config/grammar_templates"
@@ -277,7 +301,7 @@ class Config:
 
 ### Home Assistant helpers and entities
 
-- `input_text.language` (optional): language (`es`, `español`, `english`...), read at startup. To apply a change without restarting, publish it to `homelai/config/language` with an automation (see [Language](#language)).
+- `input_select.language` (optional): language (`es`, `español`, `english`...), read at startup. To apply a change without restarting, publish it to `homelai/config/language` with an automation (see [Language](#language)).
 - Entities follow the convention `switch.light_<id>`, `cover.<id>`, `switch.plug_<id>` and `automation.mode_<id>`, where `<id>` is the key in `config/names.json`.
 
 ## Usage
@@ -299,7 +323,7 @@ uv run ./run.py
 ```
 
 On startup the service will:
-1. Read the language (`input_text.language`) from Home Assistant
+1. Read the language (`input_select.language`) from Home Assistant
 2. Fetch all lights (`switch.light_*`), plugs (`switch.plug_*`), and covers (`cover.*`) from Home Assistant
 3. Generate `config/grammars/<lang>.json` from their friendly names
 4. Load the Vosk model of that language and connect to the MQTT broker and start listening for audio
@@ -314,7 +338,7 @@ The wake word is detected on the ESP32 device, not on the Raspberry Pi. To chang
 
 - `esp32/audio/<room>` and `esp32/comando/<room>`: PCM audio data (16 kHz, 16-bit, mono) from the ears. The second one is the
   default topic of the `ears_s31Korvo_wakeup_hot` firmware; the list is `MQTT_AUDIO_EXTRA_TOPICS`.
-- `homelai/config/language`: the language (the content of `input_text.language`); see [Language](#language).
+- `homelai/config/language`: the language (the content of `input_select.language`); see [Language](#language).
 
 #### Published Topics
 

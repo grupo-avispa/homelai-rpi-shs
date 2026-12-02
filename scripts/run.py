@@ -2,7 +2,7 @@
 Voice recognition service using Vosk STT and DIET NLU via MQTT.
 Processes audio from ESP32 devices, controls Home Assistant and tells the ear what to say (feedback).
 
-Language: it is the one of Home Assistant's ``input_text.language``, read at startup AND whenever the language
+Language: it is the one of Home Assistant's ``input_select.language``, read at startup AND whenever the language
 topic receives a new value (a Home Assistant automation publishes it, see the README). Changing it reloads the
 Vosk model and grammar, switches the language sent to DIET and tells the ears, so their spoken phrases follow.
 """
@@ -51,22 +51,29 @@ class VoiceAssistant:
             enabled=config.FEEDBACK_ENABLED,
         )
 
+    # Helpers that hold the language, in order: the selector of Home Assistant and the old free-text one
+    LANGUAGE_HELPERS = ("input_select.language", "input_text.language")
+
     @staticmethod
     def _read_helper(entity_id: str) -> str:
-        """Read the state of an input_text helper, ignoring empty/unavailable values."""
+        """Read the state of a helper, ignoring empty/unavailable values."""
         state = (ha_manager.get_entity_state(entity_id) or {}).get("state", "").strip()
         return "" if state.lower() in ("unknown", "unavailable") else state
 
     def _sync_from_home_assistant(self):
-        """Load the language from Home Assistant and update the config."""
-        try:
-            language = self._read_helper("input_text.language")
-            if language and self.config.set_language(language):
-                logger.info(f"Language loaded from Home Assistant: {self.config.LANGUAGE}")
-            elif not language:
-                logger.info("input_text.language is empty, keeping configured language")
-        except Exception as e:
-            logger.warning(f"Could not read input_text.language from Home Assistant: {e}")
+        """Load the language from Home Assistant (input_select.language, or input_text.language) and update the config."""
+        for entity in self.LANGUAGE_HELPERS:
+            try:
+                language = self._read_helper(entity)
+            except Exception as e:
+                logger.warning(f"Could not read {entity} from Home Assistant: {e}")
+                continue
+            if not language:
+                continue
+            if self.config.set_language(language):
+                logger.info(f"Language loaded from Home Assistant ({entity}): {self.config.LANGUAGE}")
+            return
+        logger.info("No language helper with a value in Home Assistant, keeping configured language")
 
     @staticmethod
     def _entities_by_id(states: list, prefix: str) -> dict:
@@ -169,7 +176,7 @@ class VoiceAssistant:
 
     # ── Language ────────────────────────────────────────────────────────────
     def _on_language_message(self, payload: bytes):
-        """A new language arrives (Home Assistant automation): '{{ states("input_text.language") }}'."""
+        """A new language arrives (Home Assistant automation): '{{ states("input_select.language") }}'."""
         value = payload.decode("utf8", "replace").strip()
         if not value:
             return

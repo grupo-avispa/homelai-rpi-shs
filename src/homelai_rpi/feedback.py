@@ -6,7 +6,7 @@ After processing a command the assistant tells the ear what to say. The ear stor
     esp32/config/<room>/audio   {"reproducir": "hecho", "idioma": "es"}
 
 ``idioma`` is the language of the assistant (the one of Vosk and DIET, i.e. Home Assistant's
-``input_text.language``). The ear stores it, so the phrases it says by itself ("Dime", "Listo"...) are in the same
+``input_select.language``). The ear stores it, so the phrases it says by itself ("Dime", "Listo"...) are in the same
 language. A message may carry only ``{"idioma": "es"}`` to change the language without saying anything.
 
 This module has no dependency on MQTT or Vosk: ``publish`` is any function ``publish(topic, payload)``.

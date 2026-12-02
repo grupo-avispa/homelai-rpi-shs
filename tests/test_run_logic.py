@@ -121,4 +121,24 @@ check(fbk(a)[0][1] == {"reproducir": "hecho", "idioma": "es"}, "la siguiente res
 a = make(); a._on_connect(None, None, {}, 0)
 check(a.mqtt_client.subs == ["esp32/audio/#", "esp32/comando/#", "homelai/config/language"], f"suscripciones en on_connect: {a.mqtt_client.subs}")
 check(fbk(a) == [("esp32/config/salon/audio", {"idioma": "es"})], "al conectar anuncia el idioma")
+# ── el idioma al arrancar: input_select.language, y input_text.language si no hay selector
+def states(**d):
+    run.ha_manager = types.SimpleNamespace(get_entity_state=lambda e: ({"state": d[e]} if e in d else None))
+a = make(); states(**{"input_select.language": "english", "input_text.language": "español"}); a._sync_from_home_assistant()
+check(a.config.LANGUAGE == "en", "arranque: manda el input_select (english) sobre el input_text")
+a = make(); states(**{"input_text.language": "english"}); a._sync_from_home_assistant()
+check(a.config.LANGUAGE == "en", "arranque: sin selector, usa el input_text antiguo")
+a = make(); states(**{"input_select.language": "unknown", "input_text.language": "english"}); a._sync_from_home_assistant()
+check(a.config.LANGUAGE == "en", "arranque: un selector «unknown» se ignora y se prueba el siguiente")
+a = make(); states(); a._sync_from_home_assistant()
+check(a.config.LANGUAGE == "es", "arranque: sin ninguno, se queda el idioma por defecto")
+a = make(); states(**{"input_select.language": "klingon"}); a._sync_from_home_assistant()
+check(a.config.LANGUAGE == "es", "arranque: un idioma sin modelo se ignora")
+
+# ── los nombres de los cinco idiomas que ofrece el selector de HA (y los códigos)
+from homelai_rpi.config import normalize_language as nl
+for v, c in [("español", "es"), ("english", "en"), ("deutsch", "de"), ("français", "fr"), ("italiano", "it"),
+             ("Français", "fr"), ("fr", "fr"), ("klingon", None)]:
+    check(nl(v) == c, f"normalize_language({v!r}) = {nl(v)!r}")
+
 print("\nTODO OK" if ok else "\nHAY FALLOS"); sys.exit(0 if ok else 1)

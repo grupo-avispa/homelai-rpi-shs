@@ -15,12 +15,12 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_LANGUAGE = "es"
 
-# Values accepted in Home Assistant's input_text.language -> language code
+# Values accepted in Home Assistant's input_select.language -> language code
 # (the code is the folder/file suffix used for models, grammars and templates)
 LANGUAGE_ALIASES = {
     "es": "es", "espanol": "es", "spanish": "es",
     "en": "en", "english": "en", "ingles": "en",
-    "fr": "fr", "french": "fr", "frances": "fr",
+    "fr": "fr", "french": "fr", "frances": "fr", "francais": "fr",
     "it": "it", "italian": "it", "italiano": "it",
     "de": "de", "german": "de", "aleman": "de", "deutsch": "de",
     "pt": "pt", "portuguese": "pt", "portugues": "pt",
