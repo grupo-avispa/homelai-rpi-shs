@@ -80,14 +80,21 @@ This will create a virtual environment and install all required dependencies fro
 
 ### 4. Download the Vosk Models
 
-Download the Vosk model of every language you will use and place it in `models/vosk`. The folder name must contain the language code (`-es-`, `-en-`...):
+Download the Vosk model of every language you will use and place it in `models/vosk`. The folder name must contain the language code (`-es-`, `-en-`, `-de-`...). The small models (40-50 MB each) are enough:
 
 ```bash
 cd models/vosk
-wget https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip && unzip vosk-model-small-es-0.42.zip
+# Spanish, English, German, French, Italian: take only the ones you need
+wget https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip    && unzip vosk-model-small-es-0.42.zip
 wget https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip && unzip vosk-model-small-en-us-0.15.zip
+wget https://alphacephei.com/vosk/models/vosk-model-small-de-0.15.zip    && unzip vosk-model-small-de-0.15.zip
+wget https://alphacephei.com/vosk/models/vosk-model-small-fr-0.22.zip    && unzip vosk-model-small-fr-0.22.zip
+wget https://alphacephei.com/vosk/models/vosk-model-small-it-0.22.zip    && unzip vosk-model-small-it-0.22.zip
+rm -f *.zip
 cd ../..
 ```
+
+A language is only available if its folder is here (otherwise a switch to it is ignored and the previous language is kept). The `.zip` files are not needed after unzipping; the folders are mounted as a volume by Docker.
 
 ### 5. Set Up DIET Classifier NLU Server
 
@@ -95,8 +102,8 @@ Clone and set up the DIET classifier next to this repository:
 
 ```bash
 cd ..
-git clone https://github.com/opfernandez/diet_classifier_pytorch.git
-cd diet_classifier_pytorch
+git clone https://github.com/grupo-avispa/diet_classifier.git
+cd diet_classifier
 uv sync
 ```
 
@@ -104,8 +111,8 @@ Generate the data, train one model per language and start the server (see that r
 
 ```bash
 uv run scripts/generate_data.py --export ../homelai-rpi-shs/config
-uv run scripts/train.py --lang es en            # or --lang all
-uv run scripts/inference_fastapi.py --langs es en
+uv run scripts/train.py --lang all               # or --lang es en
+uv run scripts/inference_fastapi.py              # serves every language found in models/
 ```
 
 The server listens on port 8000 and runs on the CPU by default.
@@ -146,7 +153,7 @@ To generate a long-lived access token in Home Assistant, go to your profile → 
 
 ## Docker
 
-Only the voice assistant is dockerized. The MQTT broker (Mosquitto) and the DIET NLU server (`diet_classifier_pytorch`, which has its own Dockerfile and compose) run on their own and must be reachable from this machine.
+Only the voice assistant is dockerized. The MQTT broker (Mosquitto) and the DIET NLU server (`diet_classifier`, which has its own Dockerfile and compose) run on their own and must be reachable from this machine.
 
 1. Have the Vosk models in `models/vosk/` (they are mounted as a volume, not copied into the image).
 2. Create `scripts/.env` from `scripts/.env.example`:
@@ -189,9 +196,9 @@ Optional. Fixed phrases that are always added to the grammar of the language, in
 The active language is read at startup from the Home Assistant helper `input_select.language` (options `español`, `english`, `deutsch`, `français`, `italiano`; `input_text.language` is still read if there is no selector; the values `es`, `español`, `english`... are all accepted). If the helper is missing or empty, the default (`es`) is used. To support a new language `xx` you need:
 - A Vosk model folder in `models/vosk/` whose name contains `-xx-` (e.g. `vosk-model-small-en-us-0.15` for `en`)
 - `config/grammar_templates/xx.json`
-- The NLU model for `xx` (see `diet_classifier_pytorch`) and the names of the entities in `config/names.json`
+- The NLU model for `xx` (see `diet_classifier`) and the names of the entities in `config/names.json`
 
-If the Vosk model or the grammar templates are missing, the language is ignored and the previous one is kept. The NLU server (`diet_classifier_pytorch`) must have a trained model for the language; the language is sent in every request.
+If the Vosk model or the grammar templates are missing, the language is ignored and the previous one is kept. The NLU server (`diet_classifier`) must have a trained model for the language; the language is sent in every request.
 
 ##### Changing the language without restarting
 
@@ -257,7 +264,7 @@ Catalog of zones (`sala`), devices (`dispositivo`) and modes (`modo`) with their
 {"sala": {"cocina": {"ha": true, "names": {"es": ["cocina"], "en": ["kitchen"], "fr": ["cuisine"]}}}}
 ```
 
-Entities found in Home Assistant that are not in the catalog are used with their friendly name in every language (a warning is logged). **Generated** by `diet_classifier_pytorch` (`scripts/generate_data.py --export ../homelai-rpi-shs/config`); that repo's `scripts/sync_ha.py` keeps it in sync with Home Assistant, and the NLU models must be retrained when it changes.
+Entities found in Home Assistant that are not in the catalog are used with their friendly name in every language (a warning is logged). **Generated** by `diet_classifier` (`scripts/generate_data.py --export ../homelai-rpi-shs/config`); that repo's `scripts/sync_ha.py` keeps it in sync with Home Assistant, and the NLU models must be retrained when it changes.
 
 #### `config/valid_entities/<lang>.json`
 
@@ -309,8 +316,8 @@ class Config:
 ### Start the DIET Classifier Server
 
 ```bash
-cd ../diet_classifier_pytorch
-uv run scripts/inference_fastapi.py --langs es en
+cd ../diet_classifier
+uv run scripts/inference_fastapi.py              # every language in models/ (or --langs es en)
 ```
 
 ### Start the HomeLAI Service
@@ -399,11 +406,11 @@ The wake word is handled by the ESP32 device, so the audio only contains the com
 
 ### About DIET Classifier
 
-This project uses [DIET Classifier PyTorch](https://github.com/opfernandez/diet_classifier_pytorch.git), a lightweight PyTorch implementation of the DIET (Dual Intent and Entity Transformer) architecture for intent classification and entity recognition. Communication uses HTTP (`POST /predict`).
+This project uses [DIET Classifier PyTorch](https://github.com/grupo-avispa/diet_classifier.git), a lightweight PyTorch implementation of the DIET (Dual Intent and Entity Transformer) architecture for intent classification and entity recognition. Communication uses HTTP (`POST /predict`).
 
 ### Training Data
 
-There is one model per language. The training examples are generated in `diet_classifier_pytorch` from phrase templates (`data/templates/<lang>.yml`) and the catalog of zones, devices and modes (`data/names.json`), so that adding a device does not require writing examples by hand:
+There is one model per language. The training examples are generated in `diet_classifier` from phrase templates (`data/templates/<lang>.yml`) and the catalog of zones, devices and modes (`data/names.json`), so that adding a device does not require writing examples by hand:
 
 ```yaml
 nlu:
@@ -416,12 +423,12 @@ nlu:
 ### Training the Models
 
 ```bash
-cd ../diet_classifier_pytorch
+cd ../diet_classifier
 uv run scripts/generate_data.py --export ../homelai-rpi-shs/config
 uv run scripts/train.py --lang all
 ```
 
-The trained models are saved to `diet_classifier_pytorch/models/<lang>/` (they are not versioned in git).
+The trained models are saved to `diet_classifier/models/<lang>/` (they are not versioned in git).
 
 ### Validation
 
@@ -576,8 +583,8 @@ If `config/grammars/<lang>.json` is not being updated with your HA devices, chec
 
 ### Low Confidence Scores
 
-- Add more phrasings to `diet_classifier_pytorch/data/templates/<lang>.yml`
-- Regenerate and retrain: `cd diet_classifier_pytorch && uv run scripts/generate_data.py && uv run scripts/train.py --lang <lang>`
+- Add more phrasings to `diet_classifier/data/templates/<lang>.yml`
+- Regenerate and retrain: `cd diet_classifier && uv run scripts/generate_data.py && uv run scripts/train.py --lang <lang>`
 - Adjust `MIN_CONFIDENCE` threshold in configuration
 - Improve audio quality from ESP32 devices
 
@@ -597,12 +604,12 @@ Vosk logs `Ignoring word missing in vocabulary: '...'` when a grammar phrase has
 ## Adding New Devices
 
 1. Add the device to Home Assistant — it will be picked up automatically on next service start if it follows the `switch.light_*`, `switch.plug_*`, `cover.*` or `automation.mode_*` naming convention
-2. To have it understood in every language, in `diet_classifier_pytorch`: run `scripts/sync_ha.py`, translate the new entry in `data/names.json`, then `scripts/generate_data.py --export ../homelai-rpi-shs/config` and retrain (`scripts/train.py --lang all`)
+2. To have it understood in every language, in `diet_classifier`: run `scripts/sync_ha.py`, translate the new entry in `data/names.json`, then `scripts/generate_data.py --export ../homelai-rpi-shs/config` and retrain (`scripts/train.py --lang all`)
 3. Without that step it still works, using its Home Assistant friendly name, but the NLU model may not recognize it
 
 ## Related Projects
 
-- [DIET Classifier PyTorch](https://github.com/opfernandez/diet_classifier_pytorch.git) - NLU model for intent and entity recognition
+- [DIET Classifier PyTorch](https://github.com/grupo-avispa/diet_classifier.git) - NLU model for intent and entity recognition
 
 ## License
 
