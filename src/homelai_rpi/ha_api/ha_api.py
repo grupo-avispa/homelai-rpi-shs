@@ -27,10 +27,13 @@ class HomeAssistantManager:
         
         self.config = config
         self.base_url = config.url
-        self.access_token = config.token
         self.timeout = config.timeout
-        self.headers = {
-            "Authorization": f"Bearer {config.token}",
+
+    @property
+    def headers(self) -> Dict[str, str]:
+        """Request headers, with the current token (a token file may be written or replaced later)."""
+        return {
+            "Authorization": f"Bearer {self.config.current_token()}",
             "Content-Type": "application/json",
         }
     

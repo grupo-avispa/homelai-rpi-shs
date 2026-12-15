@@ -1,29 +1,34 @@
-# HomeLAI voice assistant (scripts/run.py) only.
-# The MQTT broker and the DIET NLU server run on their own (their own compose / host).
+# HomeLAI Vosk Wyoming server, on its own (the HomeLAI stack runs it from its
+# own compose.yaml: see README.md, "In the HomeLAI stack").
 #
+#   cp .env.example .env        # HA_URL, HA_TOKEN, VOSK_LANGUAGE
 #   docker compose up -d --build
-#   docker compose logs -f assistant
+#   docker compose logs -f stt
 #
-# Settings come from scripts/.env (see scripts/.env.example):
-#   HA_URL, HA_TOKEN       Home Assistant. Inside a container .local names do not resolve: use the IP.
-#   MQTT_BROKER, MQTT_PORT broker the audio is published to (default localhost:1883)
-#   NLU_URL                DIET server (default http://localhost:8000/predict)
+# Then in Home Assistant: Settings > Devices & services > Add integration >
+# Wyoming Protocol, host = this machine, port 10300.
 #
-# network_mode: host (Linux, e.g. the Raspberry Pi) makes "localhost" the machine itself, so a broker
-# and a DIET server published on this host are reached with the defaults. On Docker Desktop
-# (no host networking) remove it and set MQTT_BROKER / NLU_URL to host.docker.internal or the IP.
+# The MQTT example has its own compose file: examples/mqtt/compose.yaml.
 
 services:
-  assistant:
+  stt:
     build: .
-    image: homelai/assistant
+    image: homelai/vosk-wyoming
     restart: unless-stopped
-    network_mode: host
-    env_file:
-      - path: scripts/.env
-        required: false
+    command: >-
+      --language ${VOSK_LANGUAGE:-es}
+      --hass-url ${HA_URL:-http://host.docker.internal:8123}
+      ${VOSK_ARGS:-}
+    environment:
+      # Read from the environment, not an argument, so it does not show in `ps`
+      HA_TOKEN: ${HA_TOKEN:-}
+    extra_hosts:
+      # Home Assistant on this machine's host network
+      - host.docker.internal:host-gateway
+    ports:
+      - 10300:10300
     volumes:
       # Vosk models: models/vosk/vosk-model-*-<lang>-*
       - ./models:/app/models:ro
-      # Grammars are regenerated at startup; names and templates are read from here
-      - ./config:/app/config
+      # names.json, grammar_templates/ and grammars_default/
+      - ./config:/app/config:ro

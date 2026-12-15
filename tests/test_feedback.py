@@ -1,4 +1,4 @@
-"""Tests of the feedback module (no MQTT, no Vosk: run with `python tests/test_feedback.py` or pytest)."""
+"""Tests of the feedback module of the MQTT example (no MQTT, no Vosk: run with `python tests/test_feedback.py` or pytest)."""
 import json
 import os
 import sys
@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 import importlib.util
 
 spec = importlib.util.spec_from_file_location(
-    "feedback", os.path.join(os.path.dirname(__file__), "..", "src", "homelai_rpi", "feedback.py"))
+    "feedback", os.path.join(os.path.dirname(__file__), "..", "examples", "mqtt", "feedback.py"))
 fb = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fb)
 

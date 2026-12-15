@@ -19,8 +19,8 @@ Alternatively, --mqtt measures LIVE the audio the ESP32 ears publish, as it arri
 
 Usage (from the repository root, with the NLU server running for the NLU part):
     uv run scripts/benchmark.py --tts espeak
-    uv run scripts/benchmark.py --mqtt --per-template 1   # live, guided
-    uv run scripts/benchmark.py --mqtt --free --langs es       # live, say anything: latency only
+    uv run --extra mqtt scripts/benchmark.py --mqtt --per-template 1   # live, guided
+    uv run --extra mqtt scripts/benchmark.py --mqtt --free --langs es  # live, say anything: latency only
     uv run scripts/benchmark.py --audio-dir my_audio --langs es en --runs 10 --output vosk.json
     uv run scripts/benchmark.py --no-grammar                  # unconstrained Vosk (fair ASR comparison)
     uv run scripts/benchmark.py --asr nemo --output nemo.json  # NeMo ASR (needs nemo_toolkit), ASR only
@@ -251,7 +251,7 @@ def collect_samples(audio_dir, lang):
 # --------------------------------------------------------------------------- backends
 
 class VoskBackend:
-    """Vosk + NLU, built with the same classes and grammar generation as scripts/run.py."""
+    """Vosk + NLU, built with the same classes and grammar generation as examples/mqtt/run.py."""
 
     name = "vosk"
 
@@ -647,7 +647,7 @@ def main():
         if args.tts:
             raise SystemExit("Use either --tts or --mqtt")
         print(f"LIVE benchmark from MQTT {args.mqtt_broker}:{args.mqtt_port} topic {args.mqtt_topic} (nothing is stored)\n"
-              "WARNING: stop scripts/run.py (or use another topic) meanwhile, "
+              "WARNING: stop examples/mqtt/run.py (or use another topic) meanwhile, "
               "otherwise the assistant also executes what you say.")
         capture = MqttCapture(args.mqtt_broker, args.mqtt_port, args.mqtt_topic)
     for lang in langs:

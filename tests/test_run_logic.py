@@ -1,4 +1,4 @@
-"""Tests of the logic of scripts/run.py (feedback and live language switch) with fake Vosk, paho and Home Assistant.
+"""Tests of the logic of the MQTT example, examples/mqtt/run.py (feedback and live language switch) with fake Vosk, paho and Home Assistant.
 
 No network, no models: run with `python tests/test_run_logic.py`. Vosk and paho are replaced by stubs when they are
 not installed, and the Vosk models / grammar templates of es and en are created empty in a temporary folder.
@@ -6,6 +6,7 @@ not installed, and the Vosk models / grammar templates of es and en are created 
 import importlib.util, json, os, sys, tempfile, types
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT + "/src")
+sys.path.insert(0, ROOT + "/examples/mqtt")     # run.py imports its feedback module
 os.environ.update({"HA_URL": "http://x", "HA_TOKEN": "t"})
 
 # módulos que no están instalados
@@ -24,11 +25,10 @@ class FakeClient:
 client.Client = FakeClient
 sys.modules.update({"vosk": vosk, "paho": paho, "paho.mqtt": mqttpkg, "paho.mqtt.client": client})
 
-spec = importlib.util.spec_from_file_location("run", ROOT + "/scripts/run.py")
+spec = importlib.util.spec_from_file_location("run", ROOT + "/examples/mqtt/run.py")
 run = importlib.util.module_from_spec(spec); spec.loader.exec_module(run)
 
-from homelai_rpi.config import Config
-from homelai_rpi import feedback as fb
+import feedback as fb
 
 class FakeHA:
     def __init__(self): self.ok = True; self.calls = []
@@ -54,7 +54,7 @@ for l in ("es", "en"):
 
 def make():
     a = object.__new__(run.VoiceAssistant)
-    a.config = Config(VOSK_MODELS_DIR=os.path.join(TMP, "vosk"), GRAMMAR_TEMPLATES_DIR=os.path.join(TMP, "templates"))
+    a.config = run.MqttAppConfig(VOSK_MODELS_DIR=os.path.join(TMP, "vosk"), GRAMMAR_TEMPLATES_DIR=os.path.join(TMP, "templates"))
     a.mqtt_client = FakeClient()
     a.vosk, a.nlu = FakeVosk(), FakeNLU()
     a.feedback = fb.EarFeedback(lambda t, p: a.mqtt_client.publish(t, p), a.config.MQTT_FEEDBACK_TOPIC,

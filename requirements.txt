@@ -1,4 +1,6 @@
 vosk==0.3.45
+wyoming==1.12.0
+zeroconf>=0.88
 paho-mqtt==2.1.0
 numpy==1.23.5
 python-dotenv

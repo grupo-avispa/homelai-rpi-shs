@@ -1,6 +1,9 @@
 """
-Voice recognition service using Vosk STT and DIET NLU via MQTT.
+Example application: voice commands over MQTT, with Vosk STT and DIET NLU.
 Processes audio from ESP32 devices, controls Home Assistant and tells the ear what to say (feedback).
+
+It uses the same homelai_rpi library as the Wyoming server (homelai-wyoming-vosk); see README.md
+in this folder.
 
 Language: it is the one of Home Assistant's ``input_select.language``, read at startup AND whenever the language
 topic receives a new value (a Home Assistant automation publishes it, see the README). Changing it reloads the
@@ -12,17 +15,58 @@ import time
 import json
 import os
 import dotenv
+from dataclasses import dataclass
 from typing import Optional
 from homelai_rpi.config import Config, HomeAssistantConfig, logger, normalize_language
 from homelai_rpi.entities import EntityCatalog
-from homelai_rpi.grammar import build_grammar
+from homelai_rpi.grammar import entity_ids, home_assistant_entities, language_phrases, load_json
 from homelai_rpi.vosk.vosk_recognizer import VoskRecognizer
 from homelai_rpi.diet.diet_client import DIETClient
 from homelai_rpi.ha_api.ha_api import HomeAssistantManager
-from homelai_rpi import feedback as fb
+import feedback as fb
 
 # Load environment variables from .env file (e.g. for Home Assistant credentials)
 dotenv.load_dotenv()
+
+
+@dataclass
+class MqttAppConfig(Config):
+    """Config plus the MQTT topics and the ear feedback of this example."""
+    MQTT_BROKER: str = None  # env MQTT_BROKER, default "localhost"
+    MQTT_PORT: int = None    # env MQTT_PORT, default 1883
+    MQTT_KEEPALIVE: int = 60
+    MQTT_AUDIO_TOPIC: str = "esp32/audio/#"
+    MQTT_AUDIO_EXTRA_TOPICS: str = None  # env MQTT_AUDIO_EXTRA_TOPICS (comma separated), default "esp32/comando/#"
+    MQTT_LANGUAGE_TOPIC: str = None      # env MQTT_LANGUAGE_TOPIC, default "homelai/config/language"
+    MQTT_FEEDBACK_TOPIC: str = None      # env MQTT_FEEDBACK_TOPIC, default "esp32/config/{room}/audio"
+    FEEDBACK_ROOMS: str = None           # env FEEDBACK_ROOMS (comma separated), default "salon"
+    FEEDBACK_ENABLED: bool = None        # env FEEDBACK_ENABLED, default true
+    MQTT_ERROR_TOPIC: str = "homelai/error"
+
+    def __post_init__(self) -> None:
+        """Resolve the MQTT settings from the environment at instantiation time (after load_dotenv)."""
+        super().__post_init__()
+        if self.MQTT_BROKER is None:
+            self.MQTT_BROKER = os.getenv("MQTT_BROKER", "localhost")
+        if self.MQTT_PORT is None:
+            self.MQTT_PORT = int(os.getenv("MQTT_PORT", "1883"))
+        if self.MQTT_AUDIO_EXTRA_TOPICS is None:
+            self.MQTT_AUDIO_EXTRA_TOPICS = os.getenv("MQTT_AUDIO_EXTRA_TOPICS", "esp32/comando/#")
+        if self.MQTT_LANGUAGE_TOPIC is None:
+            self.MQTT_LANGUAGE_TOPIC = os.getenv("MQTT_LANGUAGE_TOPIC", "homelai/config/language")
+        if self.MQTT_FEEDBACK_TOPIC is None:
+            self.MQTT_FEEDBACK_TOPIC = os.getenv("MQTT_FEEDBACK_TOPIC", "esp32/config/{room}/audio")
+        if self.FEEDBACK_ROOMS is None:
+            self.FEEDBACK_ROOMS = os.getenv("FEEDBACK_ROOMS", "salon")
+        if self.FEEDBACK_ENABLED is None:
+            self.FEEDBACK_ENABLED = os.getenv("FEEDBACK_ENABLED", "true").strip().lower() not in ("0", "false", "no", "off")
+
+    @property
+    def AUDIO_TOPICS(self) -> list:
+        """Every topic the audio of the ears arrives on: the main one plus the extra ones."""
+        extra = [t.strip() for t in (self.MQTT_AUDIO_EXTRA_TOPICS or "").split(",") if t.strip()]
+        return [self.MQTT_AUDIO_TOPIC] + [t for t in extra if t != self.MQTT_AUDIO_TOPIC]
+
 
 # Initialize Home Assistant manager with configuration from environment variables
 ha_config = HomeAssistantConfig()
@@ -32,7 +76,7 @@ ha_manager = HomeAssistantManager(ha_config)
 class VoiceAssistant:
     """Main voice assistant coordinator."""
     
-    def __init__(self, config: Config):
+    def __init__(self, config: MqttAppConfig):
         self.config = config
         self.catalog = EntityCatalog(config.NAMES_PATH)
         self._sync_from_home_assistant()  # Load language from Home Assistant
@@ -75,14 +119,6 @@ class VoiceAssistant:
             return
         logger.info("No language helper with a value in Home Assistant, keeping configured language")
 
-    @staticmethod
-    def _entities_by_id(states: list, prefix: str) -> dict:
-        """{id: friendly_name} of the entities whose entity_id starts with ``prefix``."""
-        return {
-            s["entity_id"][len(prefix):]: s.get("attributes", {}).get("friendly_name")
-            for s in states if s.get("entity_id", "").startswith(prefix)
-        }
-
     def _update_grammars(self) -> dict:
         """Update the grammars file of the current language with the devices from Home Assistant.
 
@@ -94,40 +130,11 @@ class VoiceAssistant:
             in Home Assistant.
         """
         try:
-            # Get all switches, covers and mode automations
-            switches = ha_manager.get_switches(prefixes=["switch.light_", "switch.plug_"])
-            covers = ha_manager.get_covers()
-            modes = ha_manager.get_automations(prefix="automation.mode_")
-
-            lights = self._entities_by_id(switches, "switch.light_")
-            plugs = self._entities_by_id(switches, "switch.plug_")
-            blinds = self._entities_by_id(covers, "cover.")
-            mode_ids = self._entities_by_id(modes, "automation.mode_")
-
-            def names_of(kind: str, entities: dict) -> list:
-                lang = self.config.LANGUAGE
-                return [n for key, friendly in entities.items() for n in self.catalog.names(kind, key, lang, friendly)]
-
-            light_names = names_of("sala", lights)
-            plug_names = names_of("dispositivo", plugs)
-            cover_names = names_of("sala", blinds)
-
-            # Intent patterns for the current language
-            with open(self.config.GRAMMAR_TEMPLATES_PATH, "r", encoding="utf8") as f:
-                templates = json.load(f)
-
-            # Expand the templates with the names
-            grammars = build_grammar(
-                templates,
-                {"light": light_names, "plug": plug_names, "cover": cover_names},
-            )
-
+            entities = home_assistant_entities(ha_manager.get_states())
+            templates = load_json(self.config.GRAMMAR_TEMPLATES_PATH)
             # Fixed default phrases of the language (optional), merged without duplicates
-            if os.path.isfile(self.config.GRAMMARS_DEFAULT_PATH):
-                with open(self.config.GRAMMARS_DEFAULT_PATH, "r", encoding="utf8") as f:
-                    defaults = json.load(f)
-                known = set(grammars)
-                grammars.extend(d for d in defaults if d not in known)
+            defaults = load_json(self.config.GRAMMARS_DEFAULT_PATH, default=[])
+            grammars = language_phrases(self.config.LANGUAGE, entities, self.catalog, templates, defaults)
 
             # Save to the grammars file of the current language
             os.makedirs(self.config.GRAMMARS_DIR, exist_ok=True)
@@ -135,15 +142,8 @@ class VoiceAssistant:
                 json.dump(grammars, f, indent=2, ensure_ascii=False)
 
             logger.info(f"Updated {self.config.GRAMMARS_PATH} with {len(grammars)} entries")
-            logger.debug(f"Lights: {light_names}")
-            logger.debug(f"Plugs: {plug_names}")
-            logger.debug(f"Covers: {cover_names}")
-
-            return {
-                "sala": set(lights) | set(blinds),
-                "dispositivo": set(plugs),
-                "modo": set(mode_ids),
-            }
+            logger.debug(f"Entities: {entities}")
+            return entity_ids(entities)
 
         except Exception as e:
             logger.error(f"Failed to update {self.config.GRAMMARS_PATH}: {e}")
@@ -327,7 +327,7 @@ class VoiceAssistant:
 def main():
     """Main entry point."""
     try:
-        config = Config()
+        config = MqttAppConfig()
         assistant = VoiceAssistant(config)
         assistant.start()
     except KeyboardInterrupt:

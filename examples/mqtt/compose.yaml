@@ -1,0 +1,32 @@
+# MQTT example (examples/mqtt/run.py) only. The MQTT broker and the DIET NLU
+# server run on their own (their own compose / host).
+#
+#   cd examples/mqtt
+#   docker compose up -d --build
+#   docker compose logs -f assistant
+#
+# Settings come from examples/mqtt/.env (see .env.example):
+#   HA_URL, HA_TOKEN       Home Assistant. Inside a container .local names do not resolve: use the IP.
+#   MQTT_BROKER, MQTT_PORT broker the audio is published to (default localhost:1883)
+#   NLU_URL                DIET server (default http://localhost:8000/predict)
+#
+# network_mode: host (Linux, e.g. the Raspberry Pi) makes "localhost" the machine itself, so a broker
+# and a DIET server published on this host are reached with the defaults. On Docker Desktop
+# (no host networking) remove it and set MQTT_BROKER / NLU_URL to host.docker.internal or the IP.
+
+services:
+  assistant:
+    build:
+      context: ../..
+      target: mqtt
+    image: homelai/assistant
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      # Vosk models: models/vosk/vosk-model-*-<lang>-*
+      - ../../models:/app/models:ro
+      # Grammars are regenerated at startup; names and templates are read from here
+      - ../../config:/app/config

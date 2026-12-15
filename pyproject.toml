@@ -4,17 +4,25 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "homelai_rpi"
-version = "0.1.0"
-description = "Home Assistant package for RPi."
+version = "0.2.0"
+description = "Vosk speech-to-text for HomeLAI: a Wyoming server, plus an MQTT example application."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "vosk==0.3.45",
-    "paho-mqtt==2.1.0",
+    "wyoming==1.12.0",
+    "zeroconf>=0.88",
     "numpy",
     "python-dotenv",
     "requests",
 ]
+
+[project.optional-dependencies]
+# examples/mqtt (and scripts/benchmark.py --mqtt)
+mqtt = ["paho-mqtt==2.1.0"]
+
+[project.scripts]
+homelai-wyoming-vosk = "homelai_rpi.wyoming_stt.__main__:run"
 
 [tool.setuptools.packages.find]
 where = ["src"]
