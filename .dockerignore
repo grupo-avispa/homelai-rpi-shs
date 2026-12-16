@@ -3,8 +3,10 @@
 **/__pycache__
 *.egg-info
 # Secrets and large models are provided at runtime (env_file / volumes)
-.env
-scripts/.env
+**/.env
 models/
 benchmark_audio/
 benchmark/
+# Generated at startup from Home Assistant; do not bake a stale copy into the image
+config/grammars/
+tests/

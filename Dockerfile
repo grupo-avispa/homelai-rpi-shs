@@ -1,5 +1,10 @@
-# HomeLAI assistant: MQTT audio -> Vosk (STT) -> DIET (NLU) -> Home Assistant
-FROM python:3.12-slim
+# HomeLAI Vosk. Two targets:
+#   wyoming (default)  the Wyoming speech-to-text server, port 10300
+#   mqtt               the MQTT example: MQTT audio -> Vosk -> DIET -> Home Assistant
+#
+#   docker build -t homelai/vosk-wyoming .
+#   docker build --target mqtt -t homelai/assistant .
+FROM python:3.12-slim AS base
 
 ENV PYTHONUNBUFFERED=1 \
     UV_LINK_MODE=copy \
@@ -14,16 +19,24 @@ RUN apt-get update \
 
 RUN pip install --no-cache-dir uv
 
-# Dependencies first (cached layer); the package must be at /app/src so that
-# Config finds /app/config and /app/models
+# The package must be at /app/src so that the defaults find /app/config and /app/models
 COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
-RUN uv sync --frozen --no-dev
 
-COPY scripts ./scripts
-COPY config ./config
-
-# Vosk models are not part of the image: mount them at /app/models (see docker-compose.yml)
+# Vosk models are not part of the image: mount them at /app/models (models/vosk/vosk-model-*-<lang>-*)
 VOLUME ["/app/models"]
 
-CMD ["/app/.venv/bin/python", "scripts/run.py"]
+
+FROM base AS mqtt
+RUN uv sync --frozen --no-dev --extra mqtt
+COPY config ./config
+COPY examples/mqtt ./examples/mqtt
+CMD ["/app/.venv/bin/python", "examples/mqtt/run.py"]
+
+
+FROM base AS wyoming
+RUN uv sync --frozen --no-dev
+COPY config ./config
+EXPOSE 10300
+# Arguments go to the server: see `homelai-wyoming-vosk --help`
+ENTRYPOINT ["/app/.venv/bin/homelai-wyoming-vosk"]

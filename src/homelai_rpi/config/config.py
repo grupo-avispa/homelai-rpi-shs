@@ -2,8 +2,7 @@ from dataclasses import dataclass
 import logging
 from pathlib import Path
 import os
-import json
-from typing import Optional
+from typing import Dict, Optional
 
 from ..text import clean_text
 
@@ -14,26 +13,14 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-def load_keyword():
-    """Load the wake word from the keyword.json file."""
-    _package_path = Path(__file__).parent.parent.parent.parent
-    keyword_path = os.path.join(_package_path, "config/keyword.json")
-    try:
-        with open(keyword_path, "r", encoding="utf8") as f:
-            data = json.load(f)
-            return data.get("keyword", "oreja")
-    except (FileNotFoundError, json.JSONDecodeError):
-        logger.warning(f"Failed to load keyword from {keyword_path}, using default 'oreja'")
-        return "oreja"
-
 DEFAULT_LANGUAGE = "es"
 
-# Values accepted in Home Assistant's input_text.language -> language code
+# Values accepted in Home Assistant's input_select.language -> language code
 # (the code is the folder/file suffix used for models, grammars and templates)
 LANGUAGE_ALIASES = {
     "es": "es", "espanol": "es", "spanish": "es",
     "en": "en", "english": "en", "ingles": "en",
-    "fr": "fr", "french": "fr", "frances": "fr",
+    "fr": "fr", "french": "fr", "frances": "fr", "francais": "fr",
     "it": "it", "italian": "it", "italiano": "it",
     "de": "de", "german": "de", "aleman": "de", "deutsch": "de",
     "pt": "pt", "portuguese": "pt", "portugues": "pt",
@@ -51,6 +38,35 @@ def normalize_language(value: str) -> Optional[str]:
     return LANGUAGE_ALIASES.get(cleaned, cleaned if len(cleaned) <= 3 else None)
 
 
+def _model_language(folder_name: str) -> Optional[str]:
+    """Language code in a Vosk model folder name: the first 2-3 letter part after the size.
+
+    vosk-model-small-es-0.42 -> es, vosk-model-small-en-us-0.15 -> en, vosk-model-fr-0.22 -> fr
+    """
+    for part in folder_name.split("-")[2:]:
+        if part == "small":
+            continue
+        return part if 2 <= len(part) <= 3 and part.isalpha() else None
+    return None
+
+
+def find_vosk_model(models_dir: str, language: str) -> Optional[str]:
+    """Find the Vosk model folder for a language (e.g. vosk-model-small-es-0.42 for 'es').
+
+    With several models of the language, the last one by name.
+    """
+    candidates = sorted(Path(models_dir).glob(f"vosk-model*-{language}-*"))
+    candidates = [c for c in candidates if c.is_dir()]
+    return str(candidates[-1]) if candidates else None
+
+
+def find_vosk_models(models_dir: str) -> Dict[str, str]:
+    """{language: model folder} of every Vosk model in ``models_dir``, as find_vosk_model picks them."""
+    languages = {_model_language(c.name) for c in Path(models_dir).glob("vosk-model*") if c.is_dir()}
+    found = {lang: find_vosk_model(models_dir, lang) for lang in sorted(languages - {None})}
+    return {lang: path for lang, path in found.items() if path}
+
+
 @dataclass
 class Config:
     _package_path: Path = Path(__file__).parent.parent.parent.parent
@@ -60,37 +76,23 @@ class Config:
     GRAMMARS_DIR: str = os.path.join(_package_path, "config/grammars")
     GRAMMAR_TEMPLATES_DIR: str = os.path.join(_package_path, "config/grammar_templates")
     GRAMMARS_DEFAULT_DIR: str = os.path.join(_package_path, "config/grammars_default")
-    KEYWORD_PATH: str = os.path.join(_package_path, "config/keyword.json")
     NAMES_PATH: str = os.path.join(_package_path, "config/names.json")
     VALID_ENTITIES_DIR: str = os.path.join(_package_path, "config/valid_entities")
     VALID_INTENTS_PATH: str = os.path.join(_package_path, "config/valid_intents.json")
     NLU_URL: str = None      # env NLU_URL, default "http://localhost:8000/predict"
 
-    MQTT_BROKER: str = None  # env MQTT_BROKER, default "localhost"
-    MQTT_PORT: int = None    # env MQTT_PORT, default 1883
-    MQTT_KEEPALIVE: int = 60
-    MQTT_AUDIO_TOPIC: str = "esp32/audio/#"
-    MQTT_ERROR_TOPIC: str = "homelai/error"
-    MQTT_BASE_TOPIC: str = "homelai/intent/"
-    WAKE_WORD: str = load_keyword()
     MIN_CONFIDENCE: float = 0.6
     SAMPLE_RATE: int = 16000
 
     def __post_init__(self) -> None:
-        """Resolve NLU and MQTT settings from the environment at instantiation time (after load_dotenv)."""
+        """Resolve the NLU settings from the environment at instantiation time (after load_dotenv)."""
         if self.NLU_URL is None:
             self.NLU_URL = os.getenv("NLU_URL", "http://localhost:8000/predict")
-        if self.MQTT_BROKER is None:
-            self.MQTT_BROKER = os.getenv("MQTT_BROKER", "localhost")
-        if self.MQTT_PORT is None:
-            self.MQTT_PORT = int(os.getenv("MQTT_PORT", "1883"))
 
     @staticmethod
     def _find_vosk_model(models_dir: str, language: str) -> Optional[str]:
         """Find the Vosk model folder for a language (e.g. vosk-model-small-es-0.42 for 'es')."""
-        candidates = sorted(Path(models_dir).glob(f"vosk-model*-{language}-*"))
-        candidates = [c for c in candidates if c.is_dir()]
-        return str(candidates[-1]) if candidates else None
+        return find_vosk_model(models_dir, language)
 
     @property
     def VOSK_MODEL_PATH(self) -> str:
@@ -144,14 +146,19 @@ class Config:
 class HomeAssistantConfig:
     """Configuration for Home Assistant API.
 
-    Environment variables (HA_URL, HA_TOKEN, HA_TIMEOUT) are read at
+    Environment variables (HA_URL, HA_TOKEN, HA_TOKEN_FILE, HA_TIMEOUT) are read at
     instantiation time so that ``dotenv.load_dotenv()`` can be called
     before creating an instance.
+
+    The token is ``token`` if set, otherwise the content of ``token_file``, read on
+    every request: the HomeLAI stack writes that file after Home Assistant starts and
+    may replace it.
     """
 
     url: str = None
     token: str = None
     timeout: int = None
+    token_file: str = None
 
     def __post_init__(self) -> None:
         """Resolve environment variables at instantiation time."""
@@ -160,8 +167,19 @@ class HomeAssistantConfig:
                 "HA_URL", "http://homelai-pi.local:8123"
             )
         if self.token is None:
-            self.token = os.getenv(
-                "HA_TOKEN", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiI3NDk5ZTE5ZDE1ZDM0ZjVkOTE5NWE5NGVlNjk2NmE1MiIsImlhdCI6MTc4MDU2NDcyOCwiZXhwIjoyMDk1OTI0NzI4fQ.cOwAognShHq1XwhRnflf2mcYT7wyEFyIrZA5AcGaY5M"
-            )
+            self.token = os.getenv("HA_TOKEN", "")
+        if self.token_file is None:
+            self.token_file = os.getenv("HA_TOKEN_FILE", "")
         if self.timeout is None:
             self.timeout = int(os.getenv("HA_TIMEOUT", "10"))
+
+    def current_token(self) -> str:
+        """The token to send: ``token``, or the content of ``token_file`` ("" if there is none yet)."""
+        if self.token:
+            return self.token
+        if self.token_file:
+            try:
+                return Path(self.token_file).read_text(encoding="utf-8").strip()
+            except OSError:
+                return ""
+        return ""

@@ -1,35 +1,35 @@
 {
   "light": [
-    "{keyword} turn on the {name} light",
-    "{keyword} please turn on the {name} light",
-    "{keyword} switch on the {name} light",
-    "{keyword} light up the {name}",
-    "{keyword} turn off the {name} light",
-    "{keyword} please turn off the {name} light",
-    "{keyword} switch off the {name} light"
+    "turn on the {name} light",
+    "please turn on the {name} light",
+    "switch on the {name} light",
+    "light up the {name}",
+    "turn off the {name} light",
+    "please turn off the {name} light",
+    "switch off the {name} light"
   ],
   "plug": [
-    "{keyword} turn on the {name} plug",
-    "{keyword} please turn on the {name} plug",
-    "{keyword} turn off the {name} plug",
-    "{keyword} please turn off the {name} plug",
-    "{keyword} turn on the {name}",
-    "{keyword} turn off the {name}",
-    "{keyword} activate the {name}"
+    "turn on the {name} plug",
+    "please turn on the {name} plug",
+    "turn off the {name} plug",
+    "please turn off the {name} plug",
+    "turn on the {name}",
+    "turn off the {name}",
+    "activate the {name}"
   ],
   "cover": [
-    "{keyword} raise the {name} blinds",
-    "{keyword} open the {name} blinds",
-    "{keyword} please raise the {name} blinds",
-    "{keyword} lift the {name} blinds",
-    "{keyword} lower the {name} blinds",
-    "{keyword} close the {name} blinds",
-    "{keyword} please lower the {name} blinds"
+    "raise the {name} blinds",
+    "open the {name} blinds",
+    "please raise the {name} blinds",
+    "lift the {name} blinds",
+    "lower the {name} blinds",
+    "close the {name} blinds",
+    "please lower the {name} blinds"
   ],
   "stop": [
-    "{keyword} stop",
-    "{keyword} stop the blinds",
-    "{keyword} halt the blinds",
-    "{keyword} please stop the blinds"
+    "stop",
+    "stop the blinds",
+    "halt the blinds",
+    "please stop the blinds"
   ]
 }

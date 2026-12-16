@@ -1,36 +1,36 @@
 {
   "light": [
-    "{keyword} accendi la luce di {name}",
-    "{keyword} per favore accendi la luce di {name}",
-    "{keyword} attiva la luce di {name}",
-    "{keyword} illumina {name}",
-    "{keyword} spegni la luce di {name}",
-    "{keyword} per favore spegni la luce di {name}",
-    "{keyword} disattiva la luce di {name}"
+    "accendi la luce di {name}",
+    "per favore accendi la luce di {name}",
+    "attiva la luce di {name}",
+    "illumina {name}",
+    "spegni la luce di {name}",
+    "per favore spegni la luce di {name}",
+    "disattiva la luce di {name}"
   ],
   "plug": [
-    "{keyword} attiva la presa di {name}",
-    "{keyword} per favore attiva la presa di {name}",
-    "{keyword} disattiva la presa di {name}",
-    "{keyword} per favore disattiva la presa di {name}",
-    "{keyword} accendi {name}",
-    "{keyword} spegni {name}",
-    "{keyword} attiva {name}"
+    "attiva la presa di {name}",
+    "per favore attiva la presa di {name}",
+    "disattiva la presa di {name}",
+    "per favore disattiva la presa di {name}",
+    "accendi {name}",
+    "spegni {name}",
+    "attiva {name}"
   ],
   "cover": [
-    "{keyword} alza la tapparella di {name}",
-    "{keyword} apri la tapparella di {name}",
-    "{keyword} solleva la tapparella di {name}",
-    "{keyword} per favore alza la tapparella di {name}",
-    "{keyword} abbassa la tapparella di {name}",
-    "{keyword} chiudi la tapparella di {name}",
-    "{keyword} per favore abbassa la tapparella di {name}"
+    "alza la tapparella di {name}",
+    "apri la tapparella di {name}",
+    "solleva la tapparella di {name}",
+    "per favore alza la tapparella di {name}",
+    "abbassa la tapparella di {name}",
+    "chiudi la tapparella di {name}",
+    "per favore abbassa la tapparella di {name}"
   ],
   "stop": [
-    "{keyword} fermati",
-    "{keyword} ferma",
-    "{keyword} ferma la tapparella",
-    "{keyword} blocca la tapparella",
-    "{keyword} per favore ferma la tapparella"
+    "fermati",
+    "ferma",
+    "ferma la tapparella",
+    "blocca la tapparella",
+    "per favore ferma la tapparella"
   ]
 }

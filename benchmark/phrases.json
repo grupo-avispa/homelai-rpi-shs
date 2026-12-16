@@ -3,260 +3,260 @@
   {
    "kind": "light",
    "intent": "encender_luz",
-   "template": "{keyword} enciende la luz del {name}"
+   "template": "enciende la luz del {name}"
   },
   {
    "kind": "light",
    "intent": "encender_luz",
-   "template": "{keyword} activa la luz del {name}"
+   "template": "activa la luz del {name}"
   },
   {
    "kind": "light",
    "intent": "apagar_luz",
-   "template": "{keyword} apaga la luz del {name}"
+   "template": "apaga la luz del {name}"
   },
   {
    "kind": "plug",
    "intent": "activar_enchufe",
-   "template": "{keyword} activa el enchufe del {name}"
+   "template": "activa el enchufe del {name}"
   },
   {
    "kind": "plug",
    "intent": "apagar_enchufe",
-   "template": "{keyword} apaga el enchufe del {name}"
+   "template": "apaga el enchufe del {name}"
   },
   {
    "kind": "cover",
    "intent": "subir_persiana",
-   "template": "{keyword} sube la persiana del {name}"
+   "template": "sube la persiana del {name}"
   },
   {
    "kind": "cover",
    "intent": "subir_persiana",
-   "template": "{keyword} abre la persiana del {name}"
+   "template": "abre la persiana del {name}"
   },
   {
    "kind": "cover",
    "intent": "bajar_persiana",
-   "template": "{keyword} baja la persiana del {name}"
+   "template": "baja la persiana del {name}"
   },
   {
    "kind": "cover",
    "intent": "bajar_persiana",
-   "template": "{keyword} cierra la persiana del {name}"
+   "template": "cierra la persiana del {name}"
   },
   {
    "kind": "stop",
    "intent": "parar_persiana",
-   "template": "{keyword} para la persiana"
+   "template": "para la persiana"
   }
  ],
  "en": [
   {
    "kind": "light",
    "intent": "encender_luz",
-   "template": "{keyword} turn on the {name} light"
+   "template": "turn on the {name} light"
   },
   {
    "kind": "light",
    "intent": "encender_luz",
-   "template": "{keyword} switch on the {name} light"
+   "template": "switch on the {name} light"
   },
   {
    "kind": "light",
    "intent": "apagar_luz",
-   "template": "{keyword} turn off the {name} light"
+   "template": "turn off the {name} light"
   },
   {
    "kind": "plug",
    "intent": "activar_enchufe",
-   "template": "{keyword} turn on the {name} plug"
+   "template": "turn on the {name} plug"
   },
   {
    "kind": "plug",
    "intent": "apagar_enchufe",
-   "template": "{keyword} turn off the {name} plug"
+   "template": "turn off the {name} plug"
   },
   {
    "kind": "cover",
    "intent": "subir_persiana",
-   "template": "{keyword} raise the {name} blinds"
+   "template": "raise the {name} blinds"
   },
   {
    "kind": "cover",
    "intent": "subir_persiana",
-   "template": "{keyword} open the {name} blinds"
+   "template": "open the {name} blinds"
   },
   {
    "kind": "cover",
    "intent": "bajar_persiana",
-   "template": "{keyword} lower the {name} blinds"
+   "template": "lower the {name} blinds"
   },
   {
    "kind": "cover",
    "intent": "bajar_persiana",
-   "template": "{keyword} close the {name} blinds"
+   "template": "close the {name} blinds"
   },
   {
    "kind": "stop",
    "intent": "parar_persiana",
-   "template": "{keyword} stop the blinds"
+   "template": "stop the blinds"
   }
  ],
  "fr": [
   {
    "kind": "light",
    "intent": "encender_luz",
-   "template": "{keyword} allume la lumière de {name}"
+   "template": "allume la lumière de {name}"
   },
   {
    "kind": "light",
    "intent": "encender_luz",
-   "template": "{keyword} active la lumière de {name}"
+   "template": "active la lumière de {name}"
   },
   {
    "kind": "light",
    "intent": "apagar_luz",
-   "template": "{keyword} éteins la lumière de {name}"
+   "template": "éteins la lumière de {name}"
   },
   {
    "kind": "plug",
    "intent": "activar_enchufe",
-   "template": "{keyword} active la prise de {name}"
+   "template": "active la prise de {name}"
   },
   {
    "kind": "plug",
    "intent": "apagar_enchufe",
-   "template": "{keyword} désactive la prise de {name}"
+   "template": "désactive la prise de {name}"
   },
   {
    "kind": "cover",
    "intent": "subir_persiana",
-   "template": "{keyword} monte le volet de {name}"
+   "template": "monte le volet de {name}"
   },
   {
    "kind": "cover",
    "intent": "subir_persiana",
-   "template": "{keyword} ouvre le volet de {name}"
+   "template": "ouvre le volet de {name}"
   },
   {
    "kind": "cover",
    "intent": "bajar_persiana",
-   "template": "{keyword} baisse le volet de {name}"
+   "template": "baisse le volet de {name}"
   },
   {
    "kind": "cover",
    "intent": "bajar_persiana",
-   "template": "{keyword} ferme le volet de {name}"
+   "template": "ferme le volet de {name}"
   },
   {
    "kind": "stop",
    "intent": "parar_persiana",
-   "template": "{keyword} arrête le volet"
+   "template": "arrête le volet"
   }
  ],
  "de": [
   {
    "kind": "light",
    "intent": "encender_luz",
-   "template": "{keyword} schalte das licht {name} ein"
+   "template": "schalte das licht {name} ein"
   },
   {
    "kind": "light",
    "intent": "encender_luz",
-   "template": "{keyword} mach das licht {name} an"
+   "template": "mach das licht {name} an"
   },
   {
    "kind": "light",
    "intent": "apagar_luz",
-   "template": "{keyword} schalte das licht {name} aus"
+   "template": "schalte das licht {name} aus"
   },
   {
    "kind": "plug",
    "intent": "activar_enchufe",
-   "template": "{keyword} aktiviere die steckdose {name}"
+   "template": "aktiviere die steckdose {name}"
   },
   {
    "kind": "plug",
    "intent": "apagar_enchufe",
-   "template": "{keyword} deaktiviere die steckdose {name}"
+   "template": "deaktiviere die steckdose {name}"
   },
   {
    "kind": "cover",
    "intent": "subir_persiana",
-   "template": "{keyword} fahre den rollladen {name} hoch"
+   "template": "fahre den rollladen {name} hoch"
   },
   {
    "kind": "cover",
    "intent": "subir_persiana",
-   "template": "{keyword} öffne den rollladen {name}"
+   "template": "öffne den rollladen {name}"
   },
   {
    "kind": "cover",
    "intent": "bajar_persiana",
-   "template": "{keyword} fahre den rollladen {name} runter"
+   "template": "fahre den rollladen {name} runter"
   },
   {
    "kind": "cover",
    "intent": "bajar_persiana",
-   "template": "{keyword} schließe den rollladen {name}"
+   "template": "schließe den rollladen {name}"
   },
   {
    "kind": "stop",
    "intent": "parar_persiana",
-   "template": "{keyword} stopp den rollladen"
+   "template": "stopp den rollladen"
   }
  ],
  "it": [
   {
    "kind": "light",
    "intent": "encender_luz",
-   "template": "{keyword} accendi la luce di {name}"
+   "template": "accendi la luce di {name}"
   },
   {
    "kind": "light",
    "intent": "encender_luz",
-   "template": "{keyword} attiva la luce di {name}"
+   "template": "attiva la luce di {name}"
   },
   {
    "kind": "light",
    "intent": "apagar_luz",
-   "template": "{keyword} spegni la luce di {name}"
+   "template": "spegni la luce di {name}"
   },
   {
    "kind": "plug",
    "intent": "activar_enchufe",
-   "template": "{keyword} attiva la presa di {name}"
+   "template": "attiva la presa di {name}"
   },
   {
    "kind": "plug",
    "intent": "apagar_enchufe",
-   "template": "{keyword} disattiva la presa di {name}"
+   "template": "disattiva la presa di {name}"
   },
   {
    "kind": "cover",
    "intent": "subir_persiana",
-   "template": "{keyword} alza la tapparella di {name}"
+   "template": "alza la tapparella di {name}"
   },
   {
    "kind": "cover",
    "intent": "subir_persiana",
-   "template": "{keyword} apri la tapparella di {name}"
+   "template": "apri la tapparella di {name}"
   },
   {
    "kind": "cover",
    "intent": "bajar_persiana",
-   "template": "{keyword} abbassa la tapparella di {name}"
+   "template": "abbassa la tapparella di {name}"
   },
   {
    "kind": "cover",
    "intent": "bajar_persiana",
-   "template": "{keyword} chiudi la tapparella di {name}"
+   "template": "chiudi la tapparella di {name}"
   },
   {
    "kind": "stop",
    "intent": "parar_persiana",
-   "template": "{keyword} ferma la tapparella"
+   "template": "ferma la tapparella"
   }
  ]
 }
